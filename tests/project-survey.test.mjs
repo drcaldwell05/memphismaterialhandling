@@ -37,6 +37,36 @@ async function setup({enabled=true,scriptFails=false,withoutTimeout=false,post}=
 async function fill(page){await page.locator('.pp-choice').filter({has:page.locator('input[value="unsure"]')}).click();await page.locator('#project-name').fill('UI Test');await page.locator('#project-phone').fill('9015550142');await page.locator('#project-description').fill('<img src=x onerror=alert(1)>');await page.locator('.pp-review-button').click();await page.locator('#project-review[open]').waitFor();}
 async function complete(page,value='mock-token'){await page.waitForFunction(()=>window.testVerification?.renders.length>0);await page.evaluate(v=>window.testVerification.complete(v),value);await page.locator('[data-pp-send]:enabled').waitFor();}
 try {
+await test('counts a project request only after the server confirms it', async () => {
+  const f = await setup({post:(route,payloads)=>payloads.length === 1
+    ? route.fulfill({status:503,json:{error:'Could not confirm the request.'}})
+    : route.fulfill({json:{accepted:true,reference:'mock-confirmed'}})});
+  const {page} = f;
+  try {
+    await f.context.addInitScript(() => {
+      window.testTracking = [];
+      window.gtag = (...args) => window.testTracking.push(args);
+    });
+    await page.reload({waitUntil:'networkidle'});
+    await fill(page);
+    await page.getByRole('button',{name:'Keep editing'}).click();
+    assert.deepEqual(await page.evaluate(() => window.testTracking), []);
+
+    await page.locator('.pp-review-button').click();
+    await complete(page);
+    await page.locator('[data-pp-send]').click();
+    await page.locator('[data-pp-send-error]:not([hidden])').waitFor();
+    assert.deepEqual(await page.evaluate(() => window.testTracking), []);
+
+    await page.getByRole('button',{name:'Check submission'}).click();
+    await page.locator('#project-success:not([hidden])').waitFor();
+    assert.deepEqual(await page.evaluate(() => window.testTracking), [['event','project_request_saved']]);
+    await page.reload({waitUntil:'networkidle'});
+    assert.deepEqual(await page.evaluate(() => window.testTracking), []);
+  } finally {
+    await f.context.close();
+  }
+});
 await test('loads verification only at review, validates choices, and safely retries the exact first payload',async()=>{
   const f=await setup({post:(route,payloads)=>payloads.length===1?route.abort():route.fulfill({json:{accepted:true,reference:'mock-confirmed'}})});const {page}=f;
   assert.equal(f.scripts(),0);await page.locator('button[data-pp-next="1"]').click();assert.match(await page.locator('#project-needs-error').innerText(),/Choose at least one/);

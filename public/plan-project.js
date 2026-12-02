@@ -300,6 +300,7 @@ sendButton.addEventListener('click',async () => {
       document.querySelector('.pp-guide h2').replaceChildren(document.createTextNode('Thanks for the details.'));
       document.querySelector('.pp-guide-intro').textContent='A clear starting point. A next step together.';
       success.scrollIntoView({ block:'start', behavior:reduced.matches ? 'instant' : 'smooth' });success.focus({ preventScroll:true });
+      if (typeof window.gtag === 'function') window.gtag('event', 'project_request_saved');
       return;
     }
     if (result.errors && typeof result.errors === 'object' && !Array.isArray(result.errors)) {
