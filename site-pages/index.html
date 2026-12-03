@@ -7,7 +7,7 @@
   <title>Memphis Material Handling — Built around your operation</title>
   <meta name="description" content="From the first floor plan to a working warehouse. Planning, equipment, and installation, connected by Memphis Material Handling.">
   <meta name="robots" content="noindex,nofollow">
-  <link rel="icon" href="assets/logo.png">
+  <link rel="icon" href="assets/logo-icon.png" type="image/png">
   <link rel="preload" href="assets/manrope.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="journey.css">
@@ -18,7 +18,10 @@
   <div data-site-header></div>
   <main id="main-content">
     <section class="flow-hero" aria-labelledby="hero-title">
-      <div class="flow-hero-photo" aria-hidden="true"></div>
+      <picture class="flow-hero-photo" aria-hidden="true">
+        <source media="(max-width: 900px)" srcset="/assets/warehouse-768.webp 768w, /assets/warehouse-1280.webp 1280w" sizes="100vw">
+        <img src="assets/warehouse.webp" width="4096" height="4096" alt="" fetchpriority="high">
+      </picture>
       <div class="flow-hero-shade" aria-hidden="true"></div>
       <div class="flow-hero-copy wrap">
         <p class="flow-kicker">Warehouse systems <span></span> Memphis, Tennessee</p>
@@ -35,7 +38,7 @@
       <div class="journey-sticky">
         <div class="journey-top wrap"><span>One space. One connected system.</span><span class="journey-counter" aria-hidden="true">01 / The floor plan</span></div>
         <div class="journey-model" role="img" aria-label="A warehouse assembles as you scroll. Racks rise, concrete panels and the roof enclose them, and the loading-dock doors close."></div>
-        <div class="journey-photo" aria-hidden="true"><img src="assets/warehouse.webp" width="4096" height="4096" alt=""><div class="journey-photo-shade"></div></div>
+        <div class="journey-photo" aria-hidden="true"><picture class="warehouse-photo-source"><source media="(max-width: 900px)" srcset="/assets/warehouse-768.webp 768w, /assets/warehouse-1280.webp 1280w" sizes="100vw"><img src="assets/warehouse.webp" width="4096" height="4096" alt=""></picture><div class="journey-photo-shade"></div></div>
         <div class="journey-copy wrap">
           <article class="journey-chapter" data-chapter="0"><p class="journey-eyebrow">01 / Plan</p><h2>Start with<br><span>the floor.</span></h2><p class="journey-description">A clear layout connects your space to the way your operation works.</p><a class="journey-link" href="services.html#plan">Layout &amp; engineering <span aria-hidden="true">↗</span></a></article>
           <article class="journey-chapter" data-chapter="1"><p class="journey-eyebrow">02 / Equip</p><h2>A place for<br><span>every pallet.</span></h2><p class="journey-description">Rack, shelving, and pick modules, selected around what you store and how you work.</p><a class="journey-link" href="services.html#storage">Storage systems <span aria-hidden="true">↗</span></a></article>
@@ -58,7 +61,7 @@
             <div class="horizon-established"><span>Rooted here.</span><strong>1986</strong><span>Memphis, Tennessee</span></div>
           </div>
           <div class="horizon-work" data-visual-panel>
-            <div class="horizon-work-image"><img src="assets/warehouse.webp" alt="" width="4096" height="4096" loading="lazy"></div>
+            <picture class="horizon-work-image"><source media="(max-width: 900px)" srcset="/assets/warehouse-768.webp 768w, /assets/warehouse-1280.webp 1280w" sizes="100vw"><img src="assets/warehouse.webp" alt="" width="4096" height="4096" loading="lazy"></picture>
             <div class="horizon-work-shade"></div>
             <div class="horizon-work-caption"><span>Planning.</span><span>Equipment.</span><span>Installation.</span></div>
           </div>
