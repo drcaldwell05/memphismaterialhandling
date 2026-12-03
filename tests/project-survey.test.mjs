@@ -37,6 +37,50 @@ async function setup({enabled=true,scriptFails=false,withoutTimeout=false,post}=
 async function fill(page){await page.locator('.pp-choice').filter({has:page.locator('input[value="unsure"]')}).click();await page.locator('#project-name').fill('UI Test');await page.locator('#project-phone').fill('9015550142');await page.locator('#project-description').fill('<img src=x onerror=alert(1)>');await page.locator('.pp-review-button').click();await page.locator('#project-review[open]').waitFor();}
 async function complete(page,value='mock-token'){await page.waitForFunction(()=>window.testVerification?.renders.length>0);await page.evaluate(v=>window.testVerification.complete(v),value);await page.locator('[data-pp-send]:enabled').waitFor();}
 try {
+await test('counts activations of the business phone link separately from quotes', async () => {
+  const context = await offlineContext({ hasTouch:true, reducedMotion:'reduce' });
+  try {
+    await context.addInitScript(() => {
+      sessionStorage.setItem('mmh-opening-seen-v2', '1');
+      window.testTracking = [];
+      window.gtag = (...args) => window.testTracking.push(args);
+      window.dialLinks = [];
+      // Observe the native action after the site's document listener, then block real dialing in the test.
+      window.addEventListener('click', event => {
+        const link = event.target.closest('a');
+        if (!link) return;
+        if (link.protocol === 'tel:') window.dialLinks.push([link.getAttribute('href'), event.defaultPrevented]);
+        event.preventDefault();
+      });
+    });
+    const page = await context.newPage();
+    await page.goto(origin + '/plan-project');
+    const phone = page.locator('.footer-phone');
+    assert.equal(await phone.getAttribute('href'), 'tel:9019477225');
+    assert.match(await phone.innerText(), /901-947-7225/);
+    await phone.locator('span').tap();
+    await phone.press('Enter');
+    await page.evaluate(() => {
+      const fixture = document.createElement('section');
+      fixture.innerHTML = '<a href="tel:+1-901-947-7225"><span>Call</span></a>' +
+        '<a href="tel:9015550100">Other number</a><a href="/plan-project">Quote</a>' +
+        '<button data-copy-phone>Copy number</button>';
+      document.body.append(fixture);
+      for (const el of fixture.querySelectorAll('a span, a:not(:has(span)), button')) el.click();
+    });
+    assert.deepEqual(await page.evaluate(() => window.testTracking), [
+      ['event', 'website_phone_tap'],
+      ['event', 'website_phone_tap'],
+      ['event', 'website_phone_tap'],
+    ]);
+    assert.deepEqual(await page.evaluate(() => window.dialLinks), [
+      ['tel:9019477225', false], ['tel:9019477225', false],
+      ['tel:+1-901-947-7225', false], ['tel:9015550100', false],
+    ]);
+  } finally {
+    await context.close();
+  }
+});
 await test('counts a project request only after the server confirms it', async () => {
   const f = await setup({post:(route,payloads)=>payloads.length === 1
     ? route.fulfill({status:503,json:{error:'Could not confirm the request.'}})

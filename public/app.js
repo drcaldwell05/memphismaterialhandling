@@ -23,6 +23,16 @@ if(!reduced.matches&&'IntersectionObserver' in window){const observer=new Inters
 
 document.querySelectorAll('[data-copy-phone]').forEach(button=>button.addEventListener('click',async()=>{try{await navigator.clipboard.writeText('901-947-7225');button.textContent='Phone number copied';setTimeout(()=>{button.textContent='Copy phone number';},2500);}catch{button.textContent='901-947-7225';}}));
 
+document.addEventListener('click', event => {
+  if (event.defaultPrevented || !(event.target instanceof Element)) return;
+  const link = event.target.closest('a[href^="tel:" i]');
+  if (!link) return;
+  const number = link.getAttribute('href').slice(4).replace(/[\s().-]/g, '');
+  if (/^(?:\+?1)?9019477225$/.test(number) && typeof window.gtag === 'function') {
+    window.gtag('event', 'website_phone_tap');
+  }
+});
+
 const explorer=document.getElementById('warehouse-explorer');
 if(explorer) import('./warehouse-explorer.js').then(({initWarehouseExplorer})=>initWarehouseExplorer(explorer)).catch(()=>{explorer.innerHTML='<p>Explore storage, material movement, dock equipment, and protection.</p><a class="text-link" href="/services">View our services ↗</a>';});
 
