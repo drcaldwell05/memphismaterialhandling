@@ -62,7 +62,11 @@ test('preserves the custom home story and verified business content',async()=>{
 });
 
 test('keeps services, equipment deep links and native disclosures complete',async()=>{
-  const html=await getHtml('/services');assert.match(html,/From space\./);assert.match(html,/To system\./);assert.match(html,/src="\/assets\/warehouse\.webp"/);
+  const html=await getHtml('/services');
+  assert.match(html,/<h1[^>]*>Pallet rack installation<br><span>in Memphis\.<\/span><\/h1>/);
+  assert.match(html,/<a[^>]*href="\/plan-project#project-questionnaire"[^>]*>Request an installation quote<\/a>/);
+  assert.match(await getHtml('/plan-project'), /id="project-questionnaire"/);
+  assert.match(html,/src="\/assets\/warehouse\.webp"/);
   for(const id of ['plan','equip','install','equipment','storage','movement','dock','protection'])assert.ok(html.includes(`id="${id}"`));
   for(const item of ['CAD warehouse layout','seismic design','Permitting coordination','New or used','Power conveyor','Gravity conveyor','Safety netting','liquidation services'])assert.ok(html.includes(item),item);
   assert.equal((html.match(/<details\b/g)||[]).length,4);assert.equal((html.match(/<summary\b/g)||[]).length,4);

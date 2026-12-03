@@ -1,15 +1,69 @@
+import { buildWarehouseEnvelope } from './warehouse-envelope.js';
+
 const clamp = value => Math.min(1, Math.max(0, value));
 const smooth = (start, end, value) => {
   const t = clamp((value - start) / (end - start));
   return t * t * (3 - 2 * t);
 };
 
+// These eight frames come from the same model and camera as the WebGL scene.
+// A single optional image keeps the scroll story available on devices without 3D.
 function fallback(container) {
-  const rack = (x, y) => `<g transform="translate(${x} ${y})"><path d="M0 0 230-110 294-78 64 32Z" fill="#e4eadd"/><path d="M0 0V136L64 168V32Z" fill="#dae3d2"/><path d="m64 32 230-110v136L64 168Z" fill="#c9d7bf"/><path d="M0 0V136M64 32V168M294-78V58M230-110V26M141-5V131M218-42V94" fill="none" stroke="#244e3b" stroke-width="2"/><path d="m0 42 64 32 230-110M0 88l64 32 230-110" fill="none" stroke="#b67953" stroke-width="3"/><path d="m76 46 54-26v30L76 76Zm74-36 54-26v30l-54 26Zm75-36 54-26v30l-54 26ZM76 92l54-26v30l-54 26Zm74-36 54-26v30l-54 26Zm75-36 54-26v30l-54 26Z" fill="#e8d7b6"/></g>`;
-  container.innerHTML = `<svg viewBox="0 0 760 560" role="img" aria-label="Illustrative warehouse model with storage racks, material movement, and loading docks" style="display:block;width:100%;height:100%;overflow:visible"><path d="m66 336 323-155 310 155-323 155Z" fill="#ecf0e4" stroke="#bdcbb5"/><path d="m66 336v13l310 155 323-155v-13L376 491Z" fill="#d6e0cc"/><path d="m91 327 285 143 284-136" fill="none" stroke="#b67953" stroke-dasharray="5 9" opacity=".6"/>${rack(161,263)}${rack(237,301)}${rack(313,339)}<path d="M66 336V196L389 41l310 155v140M389 41v140" fill="none" stroke="#b8c8af" stroke-width="1" opacity=".6"/><path d="m624 367 47-23v-49l-47 23Z" fill="#bed0b1" stroke="#78936d"/><path d="m571 393 40-20v-49l-40 20Z" fill="#bed0b1" stroke="#78936d"/></svg>`;
-  container.dataset.renderer = 'svg';
-  container.dataset.sceneReady = 'true';
-  return { setProgress() {}, resize() {}, destroy() { container.replaceChildren(); delete container.dataset.renderer; delete container.dataset.sceneReady; } };
+  const poses = [0, .27, .48, .60, .72, .81, .90, 1];
+  const canvas = document.createElement('canvas');
+  canvas.width = 768;
+  canvas.height = 530;
+  canvas.style.cssText = 'display:block;width:100%;height:100%;object-fit:contain';
+  canvas.setAttribute('aria-hidden', 'true');
+  const context = canvas.getContext('2d');
+  const atlas = new Image();
+  let progress = 0;
+  function draw() {
+    if (!context || !atlas.naturalWidth) return;
+    const index = Math.min(poses.findIndex(value => value >= progress), poses.length - 1);
+    const previous = Math.max(0, index - 1);
+    const blend = index === previous ? 1 : smooth(poses[previous], poses[index], progress);
+    context.clearRect(0, 0, canvas.width, canvas.height);
+    // Add premultiplied colors so shared opaque surfaces retain their opacity.
+    context.globalCompositeOperation = 'lighter';
+    for (const [frame, alpha] of [[previous, 1 - blend], [index, blend]]) {
+      if (!alpha) continue;
+      context.globalAlpha = alpha;
+      const x = frame % 2 * canvas.width;
+      const y = Math.floor(frame / 2) * canvas.height;
+      context.drawImage(atlas, x, y, canvas.width, canvas.height, 0, 0, canvas.width, canvas.height);
+    }
+    context.globalAlpha = 1;
+    context.globalCompositeOperation = 'source-over';
+    container.dataset.sceneReady = 'true';
+  }
+  function usePhoto() {
+    const photo = new Image();
+    photo.alt = 'A Memphis Material Handling warehouse installation';
+    photo.src = new URL('./assets/warehouse.webp', import.meta.url).href;
+    photo.style.cssText = 'width:100%;height:100%;object-fit:cover';
+    container.replaceChildren(photo);
+    container.dataset.sceneReady = 'true';
+  }
+  container.replaceChildren(canvas);
+  container.dataset.renderer = 'illustration';
+  if (context) {
+    atlas.onload = draw;
+    atlas.onerror = usePhoto;
+    atlas.src = new URL('./assets/warehouse-assembly.webp', import.meta.url).href;
+  } else {
+    usePhoto();
+  }
+  return {
+    setProgress(value) { progress = clamp(Number(value) || 0); draw(); },
+    resize() {},
+    destroy() {
+      atlas.onload = atlas.onerror = null;
+      container.replaceChildren();
+      delete container.dataset.renderer;
+      delete container.dataset.sceneReady;
+    }
+  };
 }
 
 /** A warehouse built specifically for this story. No animation runs while idle. */
@@ -27,7 +81,7 @@ export async function createWarehouseScene(container) {
   const canvas = renderer.domElement;
   canvas.style.cssText = 'display:block;width:100%;height:100%;outline:none';
   canvas.setAttribute('role', 'img');
-  canvas.setAttribute('aria-label', 'Illustrative three-dimensional warehouse plan assembling into racks, material movement, and loading docks as you scroll. Not to scale.');
+  canvas.setAttribute('aria-label', 'A warehouse assembles from a floor plan into pallet racks, concrete walls, a roof and closing loading-dock doors.');
   container.replaceChildren(canvas);
   container.dataset.renderer = 'webgl';
   renderer.setClearColor(0xf6f5f0, 0);
@@ -56,8 +110,6 @@ export async function createWarehouseScene(container) {
   const edgeMaterial = material('#d8e1cc');
   const shelfMaterial = material('#b4c4aa', { roughness: .88 });
   const steel = material('#aebfa2', { roughness: .5, metalness: .38 });
-  const shellMaterial = material('#c2cfb6', { transparent: true, opacity: .52 });
-  const dockMaterial = material('#cad9bb', { roughness: .72 });
   const shadowMaterial = new THREE.ShadowMaterial({ opacity: .15 }); materials.add(shadowMaterial);
   const blueprintMaterial = new THREE.LineBasicMaterial({ color: '#7d9a70', transparent: true, opacity: .5 }); materials.add(blueprintMaterial);
   const gridMaterial = new THREE.LineBasicMaterial({ color: '#9eaf90', transparent: true, opacity: .23 }); materials.add(gridMaterial);
@@ -167,20 +219,13 @@ export async function createWarehouseScene(container) {
   for(let x=-5.1;x<=4.5;x+=2.4)guardRails.push([x,.29,4.13,.085,.58,.085]);
   batch(guards,copper,guardRails);
 
-  const docks=new THREE.Group();world.add(docks);
-  const doors=[],doorFrames=[],bumpers=[],doorSlats=[];
-  [-3.7,-.7,2.3].forEach(z=>{
-    doors.push([9.71,1.45,z,.12,2.8,1.85]);
-    doorFrames.push([9.7,2.9,z,.19,.13,2.14],[9.7,1.45,z-1.02,.19,2.9,.13],[9.7,1.45,z+1.02,.19,2.9,.13]);
-    bumpers.push([9.83,.23,z,.22,.3,2.02]);
-    [.45,.9,1.35,1.8,2.25,2.7].forEach(y=>doorSlats.push([9.79,y,z,.025,.025,1.84]));
-    batch(docks,edgeMaterial,[[10.15,.075,z,1.2,.08,2.1]],false);
-  });
-  batch(docks,dockMaterial,doors);batch(docks,forest,doorFrames);batch(docks,copper,bumpers);batch(docks,steel,doorSlats,false);
-
-  const shell=new THREE.Group();world.add(shell);
-  batch(shell,shellMaterial,[[-9.7,2.8,-6.25,.035,5.6,.035],[9.7,2.8,-6.25,.035,5.6,.035],[-9.7,2.8,6.25,.035,5.6,.035],
-    [0,5.6,-6.25,19.4,.035,.035],[-9.7,5.6,0,.035,.035,12.5]],false);
+  const setEnvelopeProgress = buildWarehouseEnvelope(THREE, world, unit, material);
+  const dockApron = new THREE.Group();
+  world.add(dockApron);
+  batch(dockApron, edgeMaterial, [[10.45, -.165, -.7, 1.24, .22, 9.75]], false);
+  const dockStripes = [];
+  for (const z of [-5.06, -2.2, .8, 3.72]) dockStripes.push([10.46, -.045, z, 1.18, .01, .055]);
+  batch(dockApron, copper, dockStripes, false);
 
   scene.add(new THREE.HemisphereLight(0xfffdf6,0xc7d2bc,2.4));
   const sun=new THREE.DirectionalLight(0xfff4df,3.15);sun.position.set(-9,18,12);sun.castShadow=true;
@@ -189,21 +234,24 @@ export async function createWarehouseScene(container) {
   scene.add(sun);
   const fill=new THREE.DirectionalLight(0xf1f6ef,.65);fill.position.set(10,9,-8);scene.add(fill);
 
-  let progress=0, width=0, height=0, frame=0, disposed=false, isFallback=false;
+  let progress=0, width=0, height=0, frame=0, disposed=false, fallbackScene;
   const cameraTarget=new THREE.Vector3(.2,1.9,0);
-  // Fit the actual silhouette, rather than the empty upper corners of a box.
-  const boundsCorners=[];
-  [-10.1,10.8].forEach(x=>[-6.65,6.65].forEach(z=>boundsCorners.push(new THREE.Vector3(x,0,z))));
-  [[-9.7,5.65,-6.25],[9.7,5.65,-6.25],[-9.7,5.65,6.25],[-6.85,4.8,-4.35],[4.65,4.8,-4.35],[-6.85,4.8,3.8],[4.65,4.8,3.8],[9.85,2.98,3.4]].forEach(p=>boundsCorners.push(new THREE.Vector3(...p)));
+  const boundsCorners = [];
+  for (const x of [-10.1, 11.08]) for (const z of [-6.65, 6.65]) {
+    boundsCorners.push(new THREE.Vector3(x, -.36, z));
+  }
+  for (const x of [-10, 10]) for (const z of [-6.52, 6.52]) {
+    boundsCorners.push(new THREE.Vector3(x, 6.1, z));
+  }
   function fitCamera(){
-    const orbit=.77+smooth(.04,1,progress)*.24;
-    const elevation=.91-smooth(.05,.9,progress)*.12;
+    const orbit = .77 + smooth(.06, .98, progress) * .28;
+    const elevation = .88 - smooth(.5, .98, progress) * .30;
     camera.position.set(Math.sin(orbit)*Math.cos(elevation)*40,Math.sin(elevation)*40,Math.cos(orbit)*Math.cos(elevation)*40).add(cameraTarget);
     camera.lookAt(cameraTarget);camera.updateMatrixWorld();
     let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;
     for(const corner of boundsCorners){const value=corner.clone().applyMatrix4(camera.matrixWorldInverse);minX=Math.min(minX,value.x);maxX=Math.max(maxX,value.x);minY=Math.min(minY,value.y);maxY=Math.max(maxY,value.y);}
     const aspect=width/height;
-    const half=Math.max((maxY-minY)/2,(maxX-minX)/2/aspect)*1.035;
+    const half=Math.max((maxY-minY)/2,(maxX-minX)/2/aspect)*1.045;
     const centerX=(minX+maxX)/2,centerY=(minY+maxY)/2;
     camera.left=centerX-half*aspect;camera.right=centerX+half*aspect;camera.bottom=centerY-half;camera.top=centerY+half;
     camera.updateProjectionMatrix();
@@ -215,26 +263,28 @@ export async function createWarehouseScene(container) {
   function update(){
     rows.forEach((row,i)=>{const p=smooth(.07+i*.045,.36+i*.045,progress);row.visible=p>.001;row.scale.y=Math.max(.001,p);});
     palletGroups.forEach(group=>{const p=smooth(.25+group.userData.delay,.52+group.userData.delay,progress);group.visible=p>.001;group.position.y=(1-p)*1.8;group.scale.setScalar(.96+.04*p);group.userData.materials.forEach(m=>{m.opacity=p;});});
-    const flow=smooth(.47,.73,progress);conveyor.visible=flow>.001;conveyor.scale.y=Math.max(.001,flow);
+    const flow=smooth(.39,.59,progress);conveyor.visible=flow>.001;conveyor.scale.y=Math.max(.001,flow);
     movingBoxes.forEach((parcel,i)=>{const [x,z]=alongPath(.08+i*.17+smooth(.5,.97,progress)*.22);parcel.position.set(x,1.045,z);});
-    const safe=smooth(.6,.82,progress);guards.visible=safe>.001;guards.scale.y=Math.max(.001,safe);
-    const dock=smooth(.52,.8,progress);docks.visible=dock>.001;docks.scale.y=Math.max(.001,dock);
-    shell.visible=progress>.57;shellMaterial.opacity=smooth(.57,.86,progress)*.37;
+    const safe=smooth(.46,.63,progress);guards.visible=safe>.001;guards.scale.y=Math.max(.001,safe);
+    const apron = smooth(.52,.66,progress);
+    dockApron.visible = apron > 0;
+    dockApron.scale.y = apron;
+    setEnvelopeProgress(progress);
     blueprintMaterial.opacity=.46*(1-smooth(.12,.52,progress))+.045;
     fitCamera();
   }
-  function render(){frame=0;if(disposed||isFallback)return;update();renderer.render(scene,camera);container.dataset.sceneReady='true';}
-  function queue(){if(!frame&&!disposed&&!isFallback)frame=requestAnimationFrame(render);}
+  function render(){frame=0;if(disposed||fallbackScene)return;update();renderer.render(scene,camera);container.dataset.sceneReady='true';}
+  function queue(){if(!frame&&!disposed&&!fallbackScene)frame=requestAnimationFrame(render);}
   function resize(){
-    if(disposed||isFallback)return;
+    if(disposed||fallbackScene)return;
     const rect=container.getBoundingClientRect();width=Math.max(1,rect.width||800);height=Math.max(1,rect.height||600);
     renderer.setPixelRatio(Math.min(devicePixelRatio||1,width<600?1.4:1.8));renderer.setSize(width,height,false);queue();
   }
-  function setProgress(value){const next=clamp(Number(value)||0);if(next===progress&&container.dataset.sceneReady)return;progress=next;queue();}
+  function setProgress(value){if(fallbackScene){fallbackScene.setProgress(value);return;}const next=clamp(Number(value)||0);if(next===progress&&container.dataset.sceneReady)return;progress=next;queue();}
   const observer=new ResizeObserver(resize);observer.observe(container);
-  const onContextLost=event=>{event.preventDefault();if(disposed)return;isFallback=true;cancelAnimationFrame(frame);frame=0;fallback(container);};
+  const onContextLost=event=>{event.preventDefault();if(disposed||fallbackScene)return;cancelAnimationFrame(frame);frame=0;fallbackScene=fallback(container);fallbackScene.setProgress(progress);};
   canvas.addEventListener('webglcontextlost',onContextLost,false);
-  function destroy(){if(disposed)return;disposed=true;cancelAnimationFrame(frame);observer.disconnect();canvas.removeEventListener('webglcontextlost',onContextLost);geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());renderer.dispose();container.replaceChildren();delete container.dataset.renderer;delete container.dataset.sceneReady;}
+  function destroy(){if(disposed)return;disposed=true;fallbackScene?.destroy();cancelAnimationFrame(frame);observer.disconnect();canvas.removeEventListener('webglcontextlost',onContextLost);geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());renderer.dispose();container.replaceChildren();delete container.dataset.renderer;delete container.dataset.sceneReady;}
   resize();
   return {setProgress,resize,destroy};
 }

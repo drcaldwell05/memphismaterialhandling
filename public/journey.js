@@ -49,7 +49,7 @@ export async function initWarehouseJourney(root){
     if(heroCopy){heroCopy.style.transform=`translateY(${-hp*85}px)`;heroCopy.style.opacity=String(1-smooth(.15,.95,hp));}
 
     const p=clamp((scrollY-start)/range);
-    const photo=smooth(.76,.96,p);
+    const photo=smooth(.924,1,p);
     const ink=`rgb(${mix(24,246,photo)},${mix(62,245,photo)},${mix(52,240,photo)})`;
     const muted=`rgb(${mix(104,206,photo)},${mix(117,218,photo)},${mix(108,202,photo)})`;
     root.style.setProperty('--journey-progress',p.toFixed(4));
@@ -57,9 +57,9 @@ export async function initWarehouseJourney(root){
     root.style.setProperty('--photo-scale',String(1.1-photo*.1));
     root.style.setProperty('--journey-ink',ink);
     root.style.setProperty('--journey-muted',muted);
-    model.style.opacity=String(1-smooth(.76,.93,p));
+    model.style.opacity=String(1-photo);
     model.style.transform=`translateX(${-photo*3}%) scale(${1+photo*.08})`;
-    if(visible||p===0||p===1)scene?.setProgress(clamp(p/.8));
+    if(visible||p===0||p===1)scene?.setProgress(clamp(p/.87));
 
     const sequence=p*4;
     const index=Math.min(3,Math.floor(sequence));
@@ -87,7 +87,7 @@ export async function initWarehouseJourney(root){
     const button=event.target.closest('[data-step]');
     if(!button||!steps.includes(button)||!motion)return;
     const index=Number(button.dataset.step);
-    window.scrollTo({top:start+range*(index===3?.88:(index+.38)/4),behavior:'smooth'});
+    window.scrollTo({top:start+range*(index===3?.895:(index+.38)/4),behavior:'smooth'});
   }
   function setMotion(){motion=!media.matches&&!compact.matches;lastIndex=-1;if(motion)measure();else{cancelAnimationFrame(frame);frame=0;showStatic();}}
   root.classList.toggle('is-scroll-ready',motion);
