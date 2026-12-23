@@ -1,5 +1,7 @@
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { portalStyles, renderPortal } from "./portal-ui";
+import { handleSignatureApi } from "./signature-api";
+import { signaturePage } from "./signatures/page";
 
 // Pin the Access application, team and only permitted user on the server.
 // Never infer these from the incoming URL, unverified claims or client headers.
@@ -39,10 +41,11 @@ function deny(status: number) {
   } });
 }
 
-export async function handlePortal(request: Request, settings?: string): Promise<Response> {
+export async function handlePortal(request: Request, settings?: string, db?: D1Database): Promise<Response> {
   const url = new URL(request.url);
-  if (url.origin !== origin || (url.pathname !== "/dashboard" && url.pathname !== "/dashboard/")) return deny(404);
-  if (request.method !== "GET" && request.method !== "HEAD") return deny(405);
+  const signaturesApi = url.pathname === "/dashboard/api/signatures";
+  if (url.origin !== origin || (!signaturesApi && url.pathname !== "/dashboard" && url.pathname !== "/dashboard/")) return deny(404);
+  if (!signaturesApi && request.method !== "GET" && request.method !== "HEAD") return deny(405);
   const token = request.headers.get("Cf-Access-Jwt-Assertion");
   if (!token || token.length > 16384 || !settings) return deny(403);
   let email: string;
@@ -63,10 +66,14 @@ export async function handlePortal(request: Request, settings?: string): Promise
     return deny(403);
   }
 
+  if (signaturesApi) return handleSignatureApi(request, db);
+  const section = url.searchParams.get("section") || "";
+  if (section === "signatures") return signaturePage(email, request.method === "HEAD", privateHeaders);
+
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(portalStyles));
   const styleHash = btoa(String.fromCharCode(...new Uint8Array(digest)));
   const html = request.method === "HEAD" ? null :
-    renderPortal(email, "/cdn-cgi/access/logout", url.searchParams.get("section") || "");
+    renderPortal(email, "/cdn-cgi/access/logout", section);
   return new Response(html, { headers: {
     ...privateHeaders,
     "Content-Type": "text/html; charset=utf-8",

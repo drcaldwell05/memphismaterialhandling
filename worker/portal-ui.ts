@@ -8,7 +8,7 @@ const sections = [
   { id: "home", title: "Dashboard", empty: "" },
   { id: "inquiries", title: "Website inquiries", empty: "The website’s project request form isn’t connected to this dashboard yet." },
   { id: "team", title: "Employees", empty: "The employee directory isn’t connected yet." },
-  { id: "signatures", title: "Email signatures", empty: "Email signatures aren’t available in the dashboard yet." },
+  { id: "signatures", title: "Email signatures", empty: "" },
   { id: "brand", title: "Brand assets", empty: "The brand library isn’t connected yet." },
   { id: "settings", title: "Company settings", empty: "Company settings aren’t available here yet." },
 ] as const;
@@ -33,7 +33,7 @@ function icon(key: keyof typeof paths, size = 20) {
   return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[key]}"/></svg>`;
 }
 
-function escapeHtml(text: string) {
+export function escapeHtml(text: string) {
   return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;").replaceAll("'", "&#39;");
 }

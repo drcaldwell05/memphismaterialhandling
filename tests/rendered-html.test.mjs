@@ -208,10 +208,92 @@ test('the portal validates app sessions on the server, fails closed and has no s
   const styleHash=createHash('sha256').update(page.match(/<style>([\s\S]+?)<\/style>/)[1]).digest('base64');
   assert.ok(response.headers.get('content-security-policy').includes("style-src 'sha256-"+styleHash+"'"));
   assert.doesNotMatch(page,/<(?:script|form|input)\b|Sample data|demo account/i);
-  for(const section of ['inquiries','team','signatures','brand','settings']){
+  for(const section of ['inquiries','team','brand','settings']){
     const html=await (await run(valid,'/dashboard?section='+section)).text();
     assert.ok(html.includes('class="empty"') && html.includes('section='+section+'" aria-current="page"'));
   }
+
+  await t.test('the signature editor is private and only loads its own authenticated drafts',async()=>{
+    const route='/dashboard?section=signatures';
+    await denied(run(null,route));
+    const page=await run(valid,route);
+    const html=await page.text();
+    const nonce=html.match(/<script nonce="([a-f0-9]+)">/)?.[1];
+    const csp=page.headers.get('content-security-policy');
+    assert.equal(page.status,200);
+    assert.match(page.headers.get('cache-control'),/private, no-store/);
+    assert.ok(nonce && csp.includes("script-src 'nonce-"+nonce+"'") && csp.includes("connect-src 'self'"));
+    assert.ok(html.includes('<style nonce="'+nonce+'">') && html.includes(address));
+    assert.ok(!((await run(valid,route)).headers.get('content-security-policy').includes(nonce)));
+    assert.ok(html.includes('id="save"') && html.includes('href="/cdn-cgi/access/logout"'));
+    assert.ok(html.includes('section=signatures" aria-current="page"') && html.includes('/dashboard/api/signatures'));
+    assert.ok(!/localStorage|sessionStorage|initialProfile|<script[^>]+src=|analytics\.js/i.test(html));
+    const {Script}=await import('node:vm');
+    new Script(html.match(/<script nonce="[^"]+">([\s\S]+?)<\/script>/)[1]);
+    for(const file of ['signatures/index.html','dashboard/api/signatures','signatures/editor.js']){
+      await assert.rejects(access(path.join(clientRoot,file)));
+    }
+  });
+
+  await t.test('only the owner can load or change saved signatures, with cross-session conflict checks',async t=>{
+    const route='/dashboard/api/signatures';
+    await denied(run(null,route));
+    await denied(run(null,route,'PUT'));
+    const other=await sign({email:'other@example.test'});
+    for(const method of ['GET','PUT','DELETE'])await denied(run(other,route,method));
+    assert.equal((await run(valid,route)).status,503);
+    const {DatabaseSync}=await import('node:sqlite');
+    const db=new DatabaseSync(':memory:');
+    t.after(()=>db.close());
+    db.exec(await readFile(path.join(root,'migrations/0002_signature_drafts.sql'),'utf8'));
+    const binding={prepare(sql){
+      const statement=db.prepare(sql);
+      return {
+        bind(...values){return {first:async()=>statement.get(...values)??null}},
+        all:async()=>({results:statement.all()}),
+      };
+    }};
+    const api=async(method='GET',data,override={},status=200)=>{
+      const headers={'Cf-Access-Jwt-Assertion':valid,Origin:ORIGIN,'Sec-Fetch-Site':'same-origin',
+        'X-MMH-Action':'signatures','Content-Type':'application/json',...override};
+      const response=await worker.fetch(new Request(ORIGIN+route,{method,headers,body:JSON.stringify(data)}),
+        {MMH_DASHBOARD_ACCESS:settings,PROJECT_REQUESTS_DB:binding,ASSETS:{fetch:assetFetch}},{});
+      assert.match(response.headers.get('cache-control'),/private, no-store/);
+      assert.equal(response.status,status);
+      return response.json();
+    };
+    const profile={name:'Editor',title:'Test',company:'Example',email:address,direct:'(901) 555-0100',
+      office:'',web:'https://example.test/',design:'river',reply:'short'};
+    const entry={id:'p-'+crypto.randomUUID(),version:0,profile};
+    for(const headers of [{Origin:'https://other.example.test'},{'Sec-Fetch-Site':'cross-site'},{'X-MMH-Action':''}]){
+      await api('PUT',entry,headers,403);
+    }
+    await api('PUT',entry,{'Content-Type':'text/plain'},415);
+    await api('PUT',{...entry,profile:{...profile,name:'<b>Title</b>'}},{},400);
+    await api('PUT',{...entry,profile:{...profile,web:'javascript:invalid'}},{},400);
+    await api('PUT',{...entry,original:profile},{},400);
+    await api('PUT','a'.repeat(8192),{},413);
+    await api('PUT',{...entry,id:'primary'},{},400);
+    await api('DELETE',{id:'primary',version:1},{},403);
+    assert.deepEqual((await api()).drafts,[]);
+    const first=(await api('PUT',entry)).draft;
+    assert.equal(first.version,1);
+    assert.deepEqual(first.original,profile);
+    assert.deepEqual((await api()).drafts,[first]);
+    const duplicate={...entry,id:'p-'+crypto.randomUUID(),profile:{...profile,email:address.toUpperCase()}};
+    assert.equal((await api('PUT',duplicate,{},409)).code,'duplicate');
+    const edit={...entry,version:1,profile:{...profile,title:'Updated',reply:'full',design:'letter'}};
+    const latest=(await api('PUT',edit)).draft;
+    assert.equal(latest.version,2);
+    assert.deepEqual(latest.profile,edit.profile);
+    assert.deepEqual(latest.original,profile);
+    assert.equal((await api('PUT',{...entry,version:1},{},409)).code,'conflict');
+    await api('DELETE',{id:entry.id,version:1},{},409);
+    assert.deepEqual((await api()).drafts,[latest]);
+    assert.equal((await api('DELETE',{id:entry.id,version:2})).deleted,true);
+    assert.deepEqual((await api()).drafts,[]);
+  });
+
   const head=await run(valid,'/dashboard','HEAD');
   assert.equal(head.status,200);assert.equal(await head.text(),'');
 });

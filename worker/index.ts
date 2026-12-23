@@ -29,7 +29,7 @@ const worker = {
     const url = new URL(request.url);
 
     if (url.pathname === "/dashboard" || url.pathname.startsWith("/dashboard/")) {
-      return handlePortal(request, env.MMH_DASHBOARD_ACCESS);
+      return handlePortal(request, env.MMH_DASHBOARD_ACCESS, env.PROJECT_REQUESTS_DB);
     }
 
     if (url.pathname === "/api/project-requests" || url.pathname === "/api/project-requests/config") {

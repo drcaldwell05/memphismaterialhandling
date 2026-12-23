@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#143a31">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Email signatures · Memphis Material Handling</title>
+  <link rel="icon" href="/assets/logo-icon.png">
+  <link rel="preload" href="/assets/manrope.woff2" as="font" type="font/woff2" crossorigin>
+  {{styles}}
+</head>
+<body>
+<a class="skip" href="#main">Skip to editor</a>
+<div id="shade" hidden></div>
+<aside class="sidebar" id="sidebar" aria-label="Admin portal">
+  <div class="brand"><img src="{{mark}}" alt="" width="39" height="41"><span>Memphis<small>Material Handling</small></span>
+    <button type="button" id="closeNav" aria-label="Close navigation" class="icon-only" data-i="X"></button>
+  </div>
+  <nav aria-label="Workspace">
+    <p>Workspace</p>
+    <a data-i="LayoutDashboard" href="/dashboard">Dashboard</a>
+    <a data-i="Inbox" href="/dashboard?section=inquiries">Website inquiries</a>
+    <a data-i="UsersRound" href="/dashboard?section=team">Employees</a>
+    <a data-i="Signature" href="/dashboard?section=signatures" aria-current="page">Email signatures</a>
+    <a data-i="FolderOpen" href="/dashboard?section=brand">Brand assets</a>
+    <hr><p>Administration</p>
+    <a data-i="Settings2" href="/dashboard?section=settings">Company settings</a>
+    <a data-i="Globe" href="https://www.memphismaterialhandling.com/" target="_blank" rel="noopener noreferrer">View website</a>
+  </nav>
+  <div class="side-bottom">
+    <img class="side-art" src="/assets/riverfront.png" alt="">
+    <div class="identity"><span>Signed in as</span><bdi>{{account}}</bdi></div>
+  </div>
+</aside>
+<header class="topbar">
+  <div class="crumbs"><button type="button" id="openNav" class="icon-only" aria-label="Open navigation" aria-controls="sidebar" aria-expanded="false" data-i="Menu"></button><a href="/dashboard">Admin portal</a><span aria-hidden="true">/</span><b>Email signatures</b></div>
+  <div class="tools"><a class="private" aria-label="Sign out" href="/cdn-cgi/access/logout"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4H3v16h7 M9 12h13m-5-5 5 5-5 5"/></svg>Sign out</a><button type="button" id="help" aria-label="About email signatures" title="About email signatures" data-i="CircleHelp" class="icon-only"></button></div>
+</header>
+<main id="main" tabindex="-1">
+  <div id="loading" role="status">Loading signature drafts…</div>
+  <noscript>Enable JavaScript to edit signatures.</noscript>
+  <div id="editorUI" hidden>
+    <div class="mast">
+      <h1>Email signatures<span>.</span></h1>
+      <div class="actions">
+        <div class="pop">
+          <button class="btn" id="export" data-i="Download" aria-expanded="false" aria-controls="exportMenu">Export <i data-i="ChevronDown"></i></button>
+          <div class="menu" id="exportMenu" hidden>
+            <strong id="exportTitle">New email</strong>
+            <button data-do="copy" data-i="Copy">Copy signature</button>
+            <button data-do="html" data-i="FileText">Download HTML</button>
+            <button data-do="eml" data-i="Mail">Download Outlook sample</button>
+          </div>
+        </div>
+        <button type="submit" form="fields" id="save" class="btn primary" data-i="Save">Save draft</button>
+      </div>
+    </div>
+    <div class="workspace">
+      <section class="card details" aria-labelledby="employeeHeading">
+        <div class="card-title"><h2 id="employeeHeading">Employee details</h2><button class="icon-only" title="Add employee" aria-label="Add employee" id="add" data-i="UserPlus"></button></div>
+        <div class="pop">
+          <button id="employee" aria-controls="people" aria-expanded="false" aria-label="Choose employee">
+            <span class="avatar" id="initials"></span><span class="person"><b id="employeeName"></b><span id="employeeTitle"></span></span><i data-i="ChevronsUpDown"></i>
+          </button>
+          <div id="people" class="menu" hidden></div>
+        </div>
+        <form id="fields" autocomplete="off">
+          <label>Full name<input name="name" required maxlength="56" type="text" spellcheck="false"></label>
+          <label>Job title<input name="title" required maxlength="70" type="text"></label>
+          <label>Email address<textarea name="email" rows="1" inputmode="email" required maxlength="90" spellcheck="false" autocapitalize="none" autocomplete="off"></textarea></label>
+          <div class="pair">
+            <label>Direct phone<input name="direct" type="tel" required maxlength="24"></label>
+            <label>Office phone<input name="office" type="tel" maxlength="24"></label>
+          </div>
+          <label>Company<input name="company" type="text" required maxlength="65"></label>
+          <label>Website<input name="web" type="text" inputmode="url" required maxlength="100" autocapitalize="none" spellcheck="false"></label>
+        </form>
+        <div class="bottom-row">
+          <button id="reset" data-i="RotateCcw" class="link">Reset changes</button>
+          <button id="delete" class="icon-only" aria-label="Delete employee draft" title="Delete employee draft" data-i="Trash2" hidden></button>
+        </div>
+      </section>
+      <div class="right">
+        <section class="card preview" aria-label="Live signature preview" id="preview">
+          <div class="preview-top">
+            <div class="tabs" role="group" aria-label="Message type">
+              <button data-kind="new" aria-pressed="true">New email</button>
+              <button data-kind="reply" aria-pressed="false">Replies &amp; forwards</button>
+            </div>
+            <div class="preview-tools">
+              <div class="devices" role="group" aria-label="Preview width">
+                <button data-device="desktop" class="icon-only" data-i="Monitor" title="Desktop preview" aria-label="Desktop preview" aria-pressed="true"></button>
+                <button data-device="phone" class="icon-only" data-i="Smartphone" title="Phone preview" aria-label="Phone preview" aria-pressed="false"></button>
+              </div>
+              <button id="expand" class="icon-only" title="Expand preview" aria-label="Expand preview" data-i="Expand"></button>
+            </div>
+          </div>
+          <div class="stage"><div class="paper"><div class="signature" id="sig"></div></div></div>
+          <div class="preview-bottom"><span class="live"><i></i>Live preview</span><button id="copy" class="link" data-i="Copy">Copy signature</button></div>
+        </section>
+        <section class="card design" aria-labelledby="designHeading">
+          <div class="card-title"><h2 id="designHeading">Signature template</h2><span id="choice"></span></div>
+          <div id="templates" role="group" aria-label="Signature templates"></div>
+        </section>
+        <div class="save-state" role="status"><i data-i="Info"></i><span id="state"></span></div>
+      </div>
+    </div>
+    <button type="button" id="phoneJump" class="btn primary" data-i="Eye">Preview</button>
+  </div>
+</main>
+<dialog id="modal" aria-labelledby="modalTitle">
+  <div class="modal-title"><h2 id="modalTitle"></h2><button type="button" id="close" class="icon-only" data-i="X" aria-label="Close dialog"></button></div>
+  <div id="modalBody"></div><div id="modalActions"></div>
+</dialog>
+<div class="toast" id="toast" role="status" hidden></div>
+{{script}}
+</body>
+</html>
