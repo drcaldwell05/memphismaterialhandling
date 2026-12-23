@@ -1,5 +1,6 @@
 /** Cloudflare Worker entry point for the vinext-starter template. */
 import { handleImageOptimization, DEFAULT_DEVICE_SIZES, DEFAULT_IMAGE_SIZES } from "vinext/server/image-optimization";
+import { handlePortal } from "./portal";
 import handler from "vinext/server/app-router-entry";
 import { handleProjectRequest, json, type MailEnv } from "./project-requests";
 export { ProjectSubmission } from "./project-requests";
@@ -24,8 +25,12 @@ const aliases: Readonly<Record<string, string>> = {
 };
 
 const worker = {
-  async fetch(request: Request, env: MailEnv, ctx: ExecutionContext): Promise<Response> {
+  async fetch(request: Request, env: MailEnv & { MMH_DASHBOARD_ACCESS?: string }, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
+
+    if (url.pathname === "/dashboard" || url.pathname.startsWith("/dashboard/")) {
+      return handlePortal(request, env.MMH_DASHBOARD_ACCESS);
+    }
 
     if (url.pathname === "/api/project-requests" || url.pathname === "/api/project-requests/config") {
       try { return await handleProjectRequest(request, env); }

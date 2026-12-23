@@ -1,0 +1,193 @@
+@font-face {
+  font-family: Manrope;
+  src: url("/assets/manrope.woff2") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+:root {
+  --green: #183e34;
+  --muted: #596c63;
+  --line: #dfe3da;
+  --copper: #905836;
+  --side: 248px;
+  --gap: 22px;
+  --pad: clamp(24px, 3vw, 58px);
+  font: 16px/1.5 Manrope, Arial, sans-serif;
+  color: #203b32;
+  background: #f6f5f0;
+  -webkit-font-smoothing: antialiased;
+}
+* { box-sizing: border-box }
+body, h1, h2, p { margin: 0 }
+body { margin-left: var(--side) }
+a { text-decoration: none; color: inherit }
+summary, a { touch-action: manipulation; cursor: pointer }
+svg, img { display: block; flex-shrink: 0 }
+:focus-visible { outline: 3px solid #ba7548; outline-offset: 2px }
+.skip { position: fixed; left: 8px; top: -100px; background: white; z-index: 2; padding: 12px }
+.skip:focus { top: 8px }
+
+/* Admin navigation */
+.sidebar, .mobile {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 0 16px;
+  background: #143a31;
+  color: #e4eee9;
+}
+.sidebar {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: var(--side);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.brand, nav a, .crumb, .exit, .date, .shortcut, .feature span, .feature strong {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.brand { padding: 0 10px; min-height: 106px; color: white; line-height: 1.15 }
+.brand img, .crumb img { width: 42px; height: 44px; object-fit: cover }
+.brand img { mix-blend-mode: screen; filter: grayscale(1) invert(1) brightness(1.35) }
+.brand span { font-size: 1.32rem; letter-spacing: -.045em; font-weight: 700 }
+.brand small { display: block; font-size: .875rem; letter-spacing: -.02em; font-weight: 550; margin-top: 3px }
+nav p, .date, .heading a { font-size: .75rem; font-weight: 750; text-transform: uppercase; letter-spacing: .12em }
+nav p { color: #a1b9ad; margin: 6px 14px 13px }
+nav a { border-radius: 7px; margin-block: 4px; min-height: 47px; padding: 6px 14px; font-weight: 550; font-size: .925rem; letter-spacing: -.015em }
+nav a svg { color: #bfd1c8 }
+nav a:hover { color: white; background: #ffffff0e }
+nav a[aria-current] { background: #ffffff1a; color: white; font-weight: 700 }
+nav a[aria-current] svg { color: #f1b788 }
+hr { border: 0; border-top: 1px solid #ffffff23; margin: 25px 12px }
+.identity { margin-top: auto; padding: 20px 10px 24px; border-top: 1px solid #ffffff27; font-size: .8125rem }
+.identity span { display: block; color: #b0c6bb; margin-bottom: 5px }
+.identity bdi { color: white; font-weight: 600; overflow-wrap: anywhere }
+header {
+  background: white;
+  padding: 0 var(--pad);
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  min-height: 72px;
+  font-size: .875rem;
+}
+details, .crumb img { display: none }
+.crumb { color: var(--muted); font-weight: 550 }
+.crumb b { color: #203b32; font-weight: 680 }
+.crumb svg { color: #87998e }
+.exit { font-weight: 650; gap: 8px; min-height: 44px; white-space: nowrap }
+.exit:hover, .crumb a:hover, .heading a:hover, .feature:hover strong { text-decoration: underline; text-underline-offset: 4px }
+
+/* Workspace */
+main { max-width: 1550px; margin: auto; padding: 0 var(--pad) 40px; outline: none }
+.welcome { display: flex; align-items: center; justify-content: space-between; min-height: 166px; padding-block: 32px 28px }
+.welcome img { width: 45%; height: auto; mix-blend-mode: multiply; max-height: 138px; object-fit: contain; object-position: right }
+.date, .heading a { color: var(--copper); margin-bottom: 11px }
+.date::before { content: ""; width: 29px; height: 2px; background: #b67953 }
+h1, h2 { color: var(--green); letter-spacing: -.052em; line-height: 1.17 }
+h1 { font-size: clamp(2rem, 3.05vw, 3.25rem); font-weight: 560 }
+h1 span { color: #b67953 }
+h2 { font-size: 1.225rem; font-weight: 700; letter-spacing: -.04em }
+.heading { padding: 42px 0 32px }
+.heading a { display: inline-block }
+.card { background: white; border-radius: 12px; border: 1px solid var(--line); box-shadow: 0 2px 3px #28433503; min-width: 0 }
+.shortcuts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; margin-bottom: var(--gap) }
+.shortcut { font-size: .94rem; font-weight: 650; letter-spacing: -.02em; color: #294a3e; padding: 20px; min-height: 96px }
+.shortcut:hover { border-color: #9db1a4; box-shadow: 0 4px 14px #2346380b }
+.shortcut > svg { margin-left: auto; color: #6c8479 }
+.glyph { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 9px; background: #e5efe7; color: #28594a }
+.shortcuts .shortcut:nth-child(odd) .glyph { background: #f8eee4; color: #a35f38 }
+.columns { display: grid; grid-template-columns: minmax(0, 2.08fr) minmax(278px, 1fr); gap: var(--gap) }
+.cardhead { padding: 22px 23px; border-bottom: 1px solid var(--line) }
+.empty {
+  padding: clamp(54px, 8vh, 96px) 24px;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 18px;
+  text-align: center;
+  color: var(--muted);
+  font-size: .96rem;
+  font-weight: 500;
+  line-height: 1.65;
+}
+.empty .glyph { width: 58px; height: 58px; border-radius: 50%; background: #f0f4ef }
+.empty p { max-width: 39ch }
+.rail { display: flex; flex-direction: column; gap: var(--gap) }
+.rail .shortcut { min-height: 82px }
+.feature {
+  background: linear-gradient(90deg, #0d332aef, #0d332ac9 50%, #0d342c63), url("/assets/warehouse-768.webp") center 48% / cover;
+  color: white;
+  flex: 1;
+  min-height: 165px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 22px 23px;
+  border-radius: 12px;
+}
+.feature span { gap: 8px; font-weight: 600; font-size: .875rem }
+.feature strong { font-weight: 580; font-size: 1.32rem; letter-spacing: -.035em }
+
+@media (max-width: 1310px) {
+  :root { --side: 225px; --pad: 27px; --gap: 18px }
+  .sidebar { padding-inline: 12px }
+  .brand { padding: 0 9px }
+  .brand img { width: 38px; height: 40px }
+  nav a { font-size: .89rem; gap: 10px; padding-inline: 10px }
+  .shortcuts { gap: 14px }
+  .shortcut { padding: 16px; gap: 9px; font-size: .875rem }
+  .columns { grid-template-columns: minmax(0, 2.1fr) minmax(254px, .95fr) }
+}
+@media (max-width: 1190px) {
+  .shortcuts .shortcut { display: grid; grid-template-columns: 1fr auto; gap: 10px }
+  .shortcuts .glyph { grid-column: 1 / -1; width: 32px; height: 32px }
+}
+@media (max-width: 960px) {
+  :root { --side: 0px; --pad: 24px }
+  .sidebar, .crumb a, .crumb > svg { display: none }
+  .crumb img { display: block; width: 24px; height: 26px }
+  /* Opening the menu moves the page down, keeping keyboard focus visible. */
+  header { display: grid; grid-template-columns: 44px 1fr auto; gap: 8px; min-height: 60px; padding: 0 }
+  details { display: block; grid-column: 1 / -1; grid-row: 1 }
+  summary { display: grid; place-items: center; width: 44px; height: 60px; margin-left: calc(var(--pad) - 10px); list-style: none }
+  summary::-webkit-details-marker { display: none }
+  details[open] summary { color: var(--copper) }
+  .mobile { padding: 16px var(--pad) 0 }
+  .crumb, .exit { position: relative; align-self: start; grid-row: 1; min-height: 60px }
+  .crumb { grid-column: 2; gap: 8px; margin-left: calc(var(--pad) - 14px) }
+  .exit { grid-column: 3; margin-right: var(--pad) }
+  .welcome { min-height: 144px }
+}
+@media (max-width: 780px) {
+  :root { --pad: 17px; --gap: 15px }
+  .shortcuts { grid-template-columns: 1fr 1fr; gap: 12px }
+  .shortcuts .shortcut { padding: 14px; min-height: 90px }
+  .columns { grid-template-columns: minmax(0, 1fr) }
+  .welcome { min-height: 130px }
+  .welcome img { width: 40% }
+  .empty { padding: 42px 22px }
+  .cardhead { padding: 18px 16px }
+  .rail .shortcut { min-height: 66px }
+  .rail { gap: var(--gap) }
+  .heading { padding-block: 28px 22px }
+}
+@media (max-width: 650px) {
+  .welcome { display: block; padding: 26px 0 16px }
+  .welcome img { width: 100%; margin-top: 14px; max-height: 80px; object-position: left }
+  .date { letter-spacing: .09em; margin-bottom: 7px }
+  .date::before { width: 20px }
+  h1 { font-size: clamp(1.58rem, 7vw, 2rem) }
+  h2 { font-size: 1.12rem }
+  .shortcuts .shortcut { padding: 12px; gap: 8px 3px }
+  .feature { min-height: 150px }
+}
+@media (max-width: 390px) {
+  .shortcuts .shortcut > svg, .crumb img { display: none }
+  .shortcuts .shortcut { grid-template-columns: 1fr; padding-inline: 10px }
+  .crumb, .exit { font-size: .81rem }
+}

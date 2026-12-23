@@ -123,13 +123,13 @@ test('uses explicit asset handling and preserves existing protected delivery bin
   assert.ok(!('MS_GRAPH_CLIENT_SECRET' in config.vars));assert.ok(!('TURNSTILE_SECRET_KEY' in config.vars));
 });
 
-test('Dashboard follows Company and opens only the inactive staff sign-in page',async()=>{
+test('Dashboard follows Company and leads to Microsoft sign-in through Access',async()=>{
   const html=await getHtml('/sign-in');
   assert.match(html,/<meta name="robots" content="noindex,nofollow">/);
-  assert.match(html,/<button [^>]*disabled[^>]*aria-describedby="disclosure">/);
+  assert.ok(html.includes('id="signin" href="/dashboard" aria-describedby="disclosure"'));
   assert.match(html,/Sign in with Microsoft/);
-  assert.match(html,/id="disclosure">Staff sign-in is coming soon\./);
-  assert.doesNotMatch(html,/<(?:input|form|dialog)\b|(?:href|src)="[^"]*dashboard|sample dashboard|preview|googletagmanager/i);
+  assert.match(html,/id="disclosure">Access is limited to authorized MMH staff\./);
+  assert.doesNotMatch(html,/<(?:input|form|dialog)\b|dashboard\.html|sample dashboard|preview|googletagmanager/i);
   assert.equal((html.match(/href="\/sign-in" aria-current="page"/g)||[]).length,2);
   assert.equal((await render('/sign-in',{method:'POST'})).status,405);
   assert.equal((await render('/_site-pages/sign-in.html')).status,404);
@@ -146,6 +146,76 @@ test('Dashboard follows Company and opens only the inactive staff sign-in page',
   }
 });
 
+test('the portal validates app sessions on the server, fails closed and has no static copy',async t=>{
+  const {generateKeyPair,exportJWK,SignJWT}=await import('jose');
+  const {createHash}=await import('node:crypto');
+  const {default:worker}=await workerModule();
+  const issuer='https://test-only.cloudflareaccess.com';
+  const audience='a'.repeat(64);
+  const address='owner@example.test';
+  const settings=JSON.stringify({issuer,audience,owner:address});
+  const clientRoot=path.join(root,'dist/client');
+  const config=JSON.parse(await readFile(path.join(root,'dist/server/wrangler.json'),'utf8'));
+  assert.ok(!('MMH_DASHBOARD_ACCESS' in config.vars));
+  for(const route of ['/dashboard','/dashboard/*'])assert.ok(config.assets.run_worker_first.includes(route));
+  for(const file of ['dashboard','dashboard.html','_site-pages/dashboard.html','portal-ui.css']){
+    await assert.rejects(access(path.join(clientRoot,file)));
+  }
+
+  // All assertions and keys are ephemeral test fixtures. Never contact Cloudflare.
+  const {publicKey,privateKey}=await generateKeyPair('RS256');
+  const key={...await exportJWK(publicKey),alg:'RS256',kid:'test',use:'sig'};
+  let keysAvailable=false;
+  const endpoints=[];
+  t.mock.method(globalThis,'fetch',async url=>{
+    endpoints.push(String(url));
+    return keysAvailable ? Response.json({keys:[key]}) : new Response(null,{status:503});
+  });
+  const now=Math.floor(Date.now()/1000);
+  const sign=claims=>new SignJWT({email:address,type:'app',sub:'test-user',aud:[audience],
+    iss:issuer,iat:now,exp:now+600,...claims}).setProtectedHeader({alg:'RS256',kid:'test'}).sign(privateKey);
+  const run=(assertion,route='/dashboard',method='GET',origin=ORIGIN,access=settings)=>{
+    const headers={'Cf-Access-Authenticated-User-Email':address};
+    if(assertion)headers['Cf-Access-Jwt-Assertion']=assertion;
+    return worker.fetch(new Request(origin+route,{method,headers}),{MMH_DASHBOARD_ACCESS:access,ASSETS:{fetch:assetFetch}},{});
+  };
+  const valid=await sign({});
+  const denied=async(promise,status=403)=>{
+    const r=await promise;
+    assert.equal(r.status,status);assert.equal(await r.text(),'');
+    assert.match(r.headers.get('cache-control'),/no-store/);
+  };
+  await denied(run(null));
+  await denied(run('invalid'));
+  await denied(run(valid,'/dashboard','POST'),405);
+  await denied(run(valid,'/dashboard','GET','https://alternate.example.test'),404);
+  await denied(run(valid,'/dashboard','GET',ORIGIN,''));
+  await denied(run(valid,'/dashboard','GET',ORIGIN,'{}'));
+  await denied(run(valid,'/dashboard/unconfigured'),404);
+  await denied(run(valid));
+  keysAvailable=true;
+  for(const changes of [{email:'other@example.test'},{email:null},{type:'org'},{sub:''},{exp:now-60},
+                          {aud:['other']},{iss:'https://other.example.test'},{iat:now-4000}]){
+    await denied(run(await sign(changes)));
+  }
+  const response=await run(valid);
+  assert.equal(response.status,200);
+  assert.ok(endpoints.length>=2 && endpoints.every(url=>url===issuer+'/cdn-cgi/access/certs'));
+  assert.match(response.headers.get('cache-control'),/private, no-store/);
+  assert.equal(response.headers.get('x-frame-options'),'DENY');
+  const page=await response.text();
+  assert.ok(page.includes(address) && page.includes('href="/cdn-cgi/access/logout"'));
+  const styleHash=createHash('sha256').update(page.match(/<style>([\s\S]+?)<\/style>/)[1]).digest('base64');
+  assert.ok(response.headers.get('content-security-policy').includes("style-src 'sha256-"+styleHash+"'"));
+  assert.doesNotMatch(page,/<(?:script|form|input)\b|Sample data|demo account/i);
+  for(const section of ['inquiries','team','signatures','brand','settings']){
+    const html=await (await run(valid,'/dashboard?section='+section)).text();
+    assert.ok(html.includes('class="empty"') && html.includes('section='+section+'" aria-current="page"'));
+  }
+  const head=await run(valid,'/dashboard','HEAD');
+  assert.equal(head.status,200);assert.equal(await head.text(),'');
+});
+
 test('keeps local navigation/assets connected and publishes only public URLs in robots/sitemap',async()=>{
   const pages=new Map(await Promise.all(PUBLIC_PAGES.map(async page=>[page.route,await getHtml(page.route)])));
   pages.set('/sign-in',await getHtml('/sign-in'));
@@ -153,12 +223,17 @@ test('keeps local navigation/assets connected and publishes only public URLs in 
     for(const [,target] of html.matchAll(/\b(?:href|src)="([^"]+)"/g)){
       if(!target.startsWith('/')&&!target.startsWith('#'))continue;
       const url=new URL(target.replaceAll('&amp;','&'),ORIGIN+pathname);
+      if(url.pathname==='/dashboard'){
+        assert.equal(pathname,'/sign-in');
+        assert.equal((await render('/dashboard')).status,403);
+        continue;
+      }
       if(pages.has(url.pathname)){if(url.hash)assert.ok(pages.get(url.pathname).includes(`id="${decodeURIComponent(url.hash.slice(1))}"`),pathname+' '+target);}
       else await access(path.join(publicRoot,url.pathname));
     }
   }
   const robots=await readFile(path.join(publicRoot,'robots.txt'),'utf8');assert.match(robots,/Allow: \//);assert.match(robots,/Disallow: \/api\//);assert.match(robots,/Disallow: \/sign-in/);assert.match(robots,/Sitemap: https:\/\/www\.memphismaterialhandling\.com\/sitemap\.xml/);
-  const sitemap=await readFile(path.join(publicRoot,'sitemap.xml'),'utf8');for(const page of PUBLIC_PAGES)assert.ok(sitemap.includes(`<loc>${ORIGIN+page.route}</loc>`));assert.doesNotMatch(sitemap,/sign-in|project-inbox|_site-pages|\.html/);
+  const sitemap=await readFile(path.join(publicRoot,'sitemap.xml'),'utf8');for(const page of PUBLIC_PAGES)assert.ok(sitemap.includes(`<loc>${ORIGIN+page.route}</loc>`));assert.doesNotMatch(sitemap,/dashboard|sign-in|project-inbox|_site-pages|\.html/);
   for(const file of ['project-inbox.html','project-inbox.js','project-inbox.css'])await assert.rejects(access(path.join(publicRoot,file)));
 });
 
