@@ -5,7 +5,7 @@
 The public desktop header, homepage, and mobile menu open the original three-step
 **Plan a project** form from the ChatGPT version. Visitors can choose their project
 needs, enter their details, and review their request without leaving the page.
-Staff sign-in is not linked in public navigation while access is unfinished.
+Dashboard opens the staff sign-in page at `/sign-in`. Microsoft sign-in is disabled and no dashboard is deployed.
 The separate Contact page retains its phone number, directions, and opening hours.
 
 The form posts to `/api/project-requests`. The Worker saves each verified

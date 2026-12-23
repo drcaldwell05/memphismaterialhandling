@@ -123,8 +123,32 @@ test('uses explicit asset handling and preserves existing protected delivery bin
   assert.ok(!('MS_GRAPH_CLIENT_SECRET' in config.vars));assert.ok(!('TURNSTILE_SECRET_KEY' in config.vars));
 });
 
+test('Dashboard follows Company and opens only the inactive staff sign-in page',async()=>{
+  const html=await getHtml('/sign-in');
+  assert.match(html,/<meta name="robots" content="noindex,nofollow">/);
+  assert.match(html,/<button [^>]*disabled[^>]*aria-describedby="disclosure">/);
+  assert.match(html,/Sign in with Microsoft/);
+  assert.match(html,/id="disclosure">Staff sign-in is coming soon\./);
+  assert.doesNotMatch(html,/<(?:input|form|dialog)\b|(?:href|src)="[^"]*dashboard|sample dashboard|preview|googletagmanager/i);
+  assert.equal((html.match(/href="\/sign-in" aria-current="page"/g)||[]).length,2);
+  assert.equal((await render('/sign-in',{method:'POST'})).status,405);
+  assert.equal((await render('/_site-pages/sign-in.html')).status,404);
+  for(const alias of ['/sign-in/','/sign-in.html']){
+    const response=await render(alias);assert.equal(response.status,301);assert.equal(response.headers.get('location'),'/sign-in');
+  }
+  for(const {route} of [...PUBLIC_PAGES,{route:'/sign-in'}]){
+    const page=await getHtml(route);
+    for(const nav of ['desktop-nav','mobile-nav']){
+      const menu=page.split('<nav class="'+nav+'"')[1].split('</nav>')[0];
+      assert.match(menu,/<a href="\/about"[^>]*>Company(?:<span[^>]*>↗<\/span>)?<\/a><a href="\/sign-in"[^>]*>Dashboard/);
+    }
+    assert.equal((page.match(/href="\/sign-in"/g)||[]).length,2);
+  }
+});
+
 test('keeps local navigation/assets connected and publishes only public URLs in robots/sitemap',async()=>{
   const pages=new Map(await Promise.all(PUBLIC_PAGES.map(async page=>[page.route,await getHtml(page.route)])));
+  pages.set('/sign-in',await getHtml('/sign-in'));
   for(const [pathname,html] of pages){
     for(const [,target] of html.matchAll(/\b(?:href|src)="([^"]+)"/g)){
       if(!target.startsWith('/')&&!target.startsWith('#'))continue;

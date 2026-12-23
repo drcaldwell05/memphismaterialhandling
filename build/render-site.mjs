@@ -71,6 +71,11 @@ export async function renderSite(root=process.cwd()) {
     }
     await writeFile(path.join(destination,page.file),html);
   }
+  // Staff access shares the navigation but stays outside the marketing sitemap and analytics.
+  const signIn=await readFile(path.join(root,'site-pages','sign-in.html'),'utf8');
+  const {header}=sharedShell(shellSource,'dashboard');
+  await writeFile(path.join(destination,'sign-in.html'),normalizeUrls(signIn.replace('<div data-site-header></div>',header)));
+
   await writeFile(path.join(publicRoot,'robots.txt'),`User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /sign-in\nDisallow: /_site-pages/\nDisallow: /project-inbox\n\nSitemap: ${ORIGIN}/sitemap.xml\n`);
   await writeFile(path.join(publicRoot,'sitemap.xml'),`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${PUBLIC_PAGES.map(page=>`<url><loc>${ORIGIN+page.route}</loc></url>`).join('')}</urlset>\n`);
 }

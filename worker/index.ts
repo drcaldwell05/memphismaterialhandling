@@ -12,10 +12,12 @@ export { MailBridgeAlerts } from "./mail-bridge-alerts";
 // const imageConfig: ImageConfig = { dangerouslyAllowSVG: true };
 
 const publicPages: Readonly<Record<string, string>> = {
+  "/sign-in": "sign-in.html",
   "/": "index.html", "/services": "services.html", "/partners": "partners.html",
   "/about": "about.html", "/contact": "contact.html", "/plan-project": "plan-project.html",
 };
 const aliases: Readonly<Record<string, string>> = {
+  "/sign-in.html": "/sign-in", "/sign-in/": "/sign-in",
   "/index.html": "/", "/services.html": "/services", "/services/": "/services",
   "/partners.html": "/partners", "/partners/": "/partners", "/about.html": "/about", "/about/": "/about",
   "/contact.html": "/contact", "/contact/": "/contact", "/plan-project.html": "/plan-project", "/plan-project/": "/plan-project",

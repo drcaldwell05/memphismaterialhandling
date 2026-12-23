@@ -16,7 +16,7 @@ const localBindingConfig = {
   main: "./worker/index.ts",
   assets: {
     html_handling: "none" as const,
-    run_worker_first: ["/", "/index.html", "/services", "/services/", "/services.html", "/partners", "/partners/", "/partners.html", "/about", "/about/", "/about.html", "/contact", "/contact/", "/contact.html", "/plan-project", "/plan-project/", "/plan-project.html", "/api/*", "/_site-pages", "/_site-pages/*"],
+    run_worker_first: ["/", "/index.html", "/services", "/services/", "/services.html", "/partners", "/partners/", "/partners.html", "/about", "/about/", "/about.html", "/contact", "/contact/", "/contact.html", "/plan-project", "/plan-project/", "/plan-project.html", "/sign-in", "/sign-in/", "/sign-in.html", "/api/*", "/_site-pages", "/_site-pages/*"],
   },
   ...(d1 ? {
     d1_databases: [
