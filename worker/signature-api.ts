@@ -1,6 +1,7 @@
 // This handler is private to the portal. The caller must verify the owner's
 // Cloudflare Access assertion before handing over a request or the D1 binding.
 const ORIGIN = "https://www.memphismaterialhandling.com";
+const API = "/dashboard/api/signatures";
 const BODY_LIMIT = 8192;
 const NEW_ID = /^p-[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 const LIMITS = {
@@ -8,10 +9,15 @@ const LIMITS = {
   email: 90, web: 100, design: 7, reply: 5,
 };
 type Profile = Record<keyof typeof LIMITS, string>;
-type DraftRow = { id: string; version: number; updated_at: string; profile: string; original: string };
-const COLUMNS = "id, version, updated_at, profile, original";
+type VersionRow = { version: number; updated_at: string; profile: string; prepared_at: string | null };
+type DraftRow = VersionRow & { id: string; original: string; prepared_version: number | null };
+const LAST_PREPARED = " FROM mmh_signature_versions WHERE draft_id = mmh_signature_drafts.id " +
+  "AND prepared_at IS NOT NULL ORDER BY version DESC LIMIT 1";
+const COLUMNS = "id, version, updated_at, profile, original, " +
+  "(SELECT version" + LAST_PREPARED + ") AS prepared_version, " +
+  "(SELECT prepared_at" + LAST_PREPARED + ") AS prepared_at";
 
-function json(data: unknown, status = 200) {
+function json(data: unknown, status = 200, allow?: string) {
   return Response.json(data, { status, headers: {
     "Cache-Control": "private, no-store, max-age=0",
     "CDN-Cache-Control": "no-store",
@@ -21,7 +27,7 @@ function json(data: unknown, status = 200) {
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
     "X-Robots-Tag": "noindex, nofollow, noarchive",
-    ...(status === 405 ? { Allow: "GET, PUT, DELETE" } : {}),
+    ...(allow ? { Allow: allow } : {}),
   } });
 }
 
@@ -29,6 +35,7 @@ function error(status: number, code: string, message: string) {
   return json({ error: message, code }, status);
 }
 const invalid = () => error(400, "invalid", "Check the draft details and try again.");
+const missing = () => error(404, "not_found", "That draft or prepared version is unavailable.");
 const conflict = () => error(409, "conflict", "This draft changed or was deleted. Reload the drafts before trying again.");
 const unavailable = () => error(503, "unavailable", "Signature storage is temporarily unavailable.");
 const tooLarge = () => error(413, "too_large", "The draft exceeds the size limit.");
@@ -76,11 +83,50 @@ function parseProfile(value: unknown): Profile | null {
   }
 }
 
+function storedProfile(serialized: string) {
+  const profile = parseProfile(JSON.parse(serialized));
+  if (!profile) throw new Error("Invalid stored signature");
+  return profile;
+}
+
 function draft(row: DraftRow) {
-  const profile = parseProfile(JSON.parse(row.profile));
-  const original = parseProfile(JSON.parse(row.original));
-  if (!profile || !original) throw new Error("Invalid stored signature");
-  return { id: row.id, version: row.version, updatedAt: row.updated_at, profile, original };
+  return {
+    id: row.id, version: row.version, updatedAt: row.updated_at,
+    profile: storedProfile(row.profile), original: storedProfile(row.original),
+    preparedVersion: row.prepared_version, preparedAt: row.prepared_at, publishedAt: null,
+  };
+}
+
+function validId(id: unknown): id is string {
+  return typeof id === "string" && (id === "primary" || NEW_ID.test(id));
+}
+
+async function readVersions(db: D1Database, url: URL) {
+  const query = url.searchParams;
+  const id = query.get("id");
+  if (!validId(id) || query.getAll("id").length !== 1) return invalid();
+  if (url.pathname === API + "/history") {
+    if (query.size !== 1) return invalid();
+    const { results } = await db.prepare(
+      "SELECT version, profile, updated_at, prepared_at FROM mmh_signature_versions " +
+      "WHERE draft_id = ? ORDER BY version DESC"
+    ).bind(id).all<VersionRow>();
+    if (!results.length) return missing();
+    return json({ versions: results.map(row => ({
+      version: row.version, profile: storedProfile(row.profile), updatedAt: row.updated_at,
+      preparedAt: row.prepared_at, publishedAt: null,
+    })) });
+  }
+
+  const raw = query.get("version");
+  if (query.size !== 2 || !raw || !/^[1-9][0-9]*$/.test(raw) || !Number.isSafeInteger(Number(raw))) return invalid();
+  const row = await db.prepare(
+    "SELECT version, profile, prepared_at FROM mmh_signature_versions " +
+    "WHERE draft_id = ? AND version = ? AND prepared_at IS NOT NULL"
+  ).bind(id, Number(raw)).first<Pick<VersionRow, "version" | "profile" | "prepared_at">>();
+  return row ? json({
+    id, version: row.version, preparedAt: row.prepared_at, profile: storedProfile(row.profile),
+  }) : missing();
 }
 
 async function readBody(request: Request): Promise<unknown> {
@@ -110,8 +156,13 @@ async function readBody(request: Request): Promise<unknown> {
 
 export async function handleSignatureApi(request: Request, db?: D1Database): Promise<Response> {
   const { method, headers } = request;
-  if (!["GET", "PUT", "DELETE"].includes(method)) return error(405, "method", "Method not allowed.");
-  if (new URL(request.url).origin !== ORIGIN) return error(403, "forbidden", "Access denied.");
+  const url = new URL(request.url);
+  if (url.origin !== ORIGIN) return error(403, "forbidden", "Access denied.");
+  const allowed = url.pathname === API ? ["GET", "PUT", "DELETE"] :
+    url.pathname === API + "/prepare" ? ["POST"] :
+    url.pathname === API + "/history" || url.pathname === API + "/preview" ? ["GET"] : null;
+  if (!allowed) return missing();
+  if (!allowed.includes(method)) return json({ error: "Method not allowed.", code: "method" }, 405, allowed.join(", "));
   if (method !== "GET") {
     if (headers.get("Origin") !== ORIGIN || headers.get("X-MMH-Action") !== "signatures" ||
         (headers.has("Sec-Fetch-Site") && headers.get("Sec-Fetch-Site") !== "same-origin")) {
@@ -125,6 +176,7 @@ export async function handleSignatureApi(request: Request, db?: D1Database): Pro
 
   try {
     if (method === "GET") {
+      if (url.pathname !== API) return await readVersions(db, url);
       const rows = await db.prepare(
         "SELECT " + COLUMNS + " FROM mmh_signature_drafts ORDER BY (id = 'primary') DESC, email"
       ).all<DraftRow>();
@@ -135,9 +187,22 @@ export async function handleSignatureApi(request: Request, db?: D1Database): Pro
     if (body instanceof Response) return body;
     if (!hasFields(body, method === "PUT" ? ["id", "version", "profile"] : ["id", "version"])) return invalid();
     const { id, version } = body;
-    if (typeof id !== "string" || (id !== "primary" && !NEW_ID.test(id)) ||
+    if (!validId(id) ||
         typeof version !== "number" || !Number.isSafeInteger(version) || version < 0 ||
         version === Number.MAX_SAFE_INTEGER) return invalid();
+
+    if (method === "POST") {
+      if (!version || url.search) return invalid();
+      // Mark only a matching current snapshot, preserving its first preparation
+      // time on retries. This does not publish, enqueue or contact Outlook.
+      const row = await db.prepare(
+        "UPDATE mmh_signature_versions SET prepared_at = COALESCE(prepared_at, ?) " +
+        "WHERE draft_id = ? AND version = ? AND EXISTS (" +
+        "SELECT 1 FROM mmh_signature_drafts d WHERE d.id = mmh_signature_versions.draft_id " +
+        "AND d.version = mmh_signature_versions.version) RETURNING version, prepared_at"
+      ).bind(new Date().toISOString(), id, version).first<{ version: number; prepared_at: string }>();
+      return row ? json({ preparedVersion: row.version, preparedAt: row.prepared_at, publishedAt: null }) : conflict();
+    }
 
     if (method === "DELETE") {
       if (id === "primary") return error(403, "protected", "The original draft cannot be deleted.");

@@ -56,9 +56,10 @@
         <button type="submit" form="fields" id="save" class="btn primary" data-i="Save">Save draft</button>
       </div>
     </div>
+    <div id="switcher" role="group" aria-label="Switch employee" hidden></div>
     <div class="workspace">
       <section class="card details" aria-labelledby="employeeHeading">
-        <div class="card-title"><h2 id="employeeHeading">Employee details</h2><button class="icon-only" title="Add employee" aria-label="Add employee" id="add" data-i="UserPlus"></button></div>
+        <div class="card-title"><h2 id="employeeHeading">Employee details</h2><button class="link" id="add" data-i="UserPlus">Add employee</button></div>
         <div class="pop">
           <button id="employee" aria-controls="people" aria-expanded="false" aria-label="Choose employee">
             <span class="avatar" id="initials"></span><span class="person"><b id="employeeName"></b><span id="employeeTitle"></span></span><i data-i="ChevronsUpDown"></i>
@@ -78,6 +79,7 @@
         </form>
         <div class="bottom-row">
           <button id="reset" data-i="RotateCcw" class="link">Reset changes</button>
+          <button id="history" data-i="History" class="link">Version history</button>
           <button id="delete" class="icon-only" aria-label="Delete employee draft" title="Delete employee draft" data-i="Trash2" hidden></button>
         </div>
       </section>
@@ -98,6 +100,23 @@
           </div>
           <div class="stage"><div class="paper"><div class="signature" id="sig"></div></div></div>
           <div class="preview-bottom"><span class="live"><i></i>Live preview</span><button id="copy" class="link" data-i="Copy">Copy signature</button></div>
+        </section>
+        <section class="card delivery" aria-labelledby="outlookHeading">
+          <div class="outlook-row">
+            <span class="mail-glyph" data-i="Mail"></span>
+            <div class="delivery-text">
+              <div><h2 id="outlookHeading">Outlook</h2><span class="disconnected">Not connected</span></div>
+              <p>Last published <b id="lastPublished">Never</b></p>
+            </div>
+            <div class="outlook-actions">
+              <button class="btn" id="testOutlook" data-i="Eye">Test preview</button>
+              <button class="btn" id="publish" data-i="Lock" aria-describedby="offlineDetail" aria-haspopup="dialog">Publish to Outlook</button>
+            </div>
+          </div>
+          <div class="delivery-note">
+            <span id="offlineDetail">Testing stays in the dashboard. No mailbox changes.</span>
+            <button class="link" id="reopenTest" hidden>View last test</button>
+          </div>
         </section>
         <section class="card design" aria-labelledby="designHeading">
           <div class="card-title"><h2 id="designHeading">Signature template</h2><span id="choice"></span></div>

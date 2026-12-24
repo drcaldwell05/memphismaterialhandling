@@ -2,6 +2,7 @@
 const $ = selector => document.querySelector(selector);
 const $$ = selector => [...document.querySelectorAll(selector)];
 Object.assign(symbols,{
+  Lock:'<rect width="16" height="11" x="4" y="10" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 14v3"/>',
   Save:'<path d="M5 3h12l4 4v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M7 3v6h9V3M7 21v-8h10v8"/>',
   Expand:'<path d="M8 3H3v5m13-5h5v5M8 21H3v-5m13 5h5v-5"/>'
 });
@@ -34,7 +35,7 @@ function checkDraft(row){
      !valid(row.profile)||!valid(row.original))throw new Error('Invalid draft response');
   return row;
 }
-async function request(method,body){
+async function request(method,body,path=''){
   const headers={Accept:'application/json'};
   if(body){
     headers['Content-Type']='application/json';
@@ -43,7 +44,7 @@ async function request(method,body){
   const controller=new AbortController();
   const timeout=setTimeout(()=>controller.abort(),25000);
   try{
-    const res=await fetch(endpoint,{
+    const res=await fetch(endpoint+path,{
       method, headers, body:body?JSON.stringify(body):undefined,
       mode:'same-origin', referrerPolicy:'same-origin', credentials:'same-origin', cache:'no-store',
       redirect:'manual', signal:controller.signal,
@@ -107,7 +108,7 @@ async function readDrafts(){
     const rows=data.drafts.map(checkDraft);
     const next=new Map(rows.map(row=>[row.id,row]));
     if(next.size!==rows.length)throw new Error('Duplicate draft IDs');
-    drafts=next;
+    drafts=next; // All employee records belong to this dashboard session.
     ui.hidden=false;loading.hidden=true;
     const selected=drafts.has(active)?active:firstDraft();
     if(selected)loadPerson(selected);
@@ -150,11 +151,12 @@ function status(){
   else if(dirty)state.textContent='Unsaved changes. Save this draft to keep it in the dashboard.';
   else {
     const saved=new Date(row.updatedAt).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
-    state.textContent='Saved to dashboard · '+saved+' · Outlook unchanged';
+    state.textContent='Draft saved · '+saved+' · Version '+row.version;
   }
-  $('#reset').innerHTML=icon('RotateCcw')+(dirty?'Reset changes':'Restore original');
+  $('#reset').innerHTML=icon('RotateCcw')+(dirty?'Reset changes':'Restore original'); // Original stays available separately from history.
   $('#reset').disabled=!!operation||(!dirty&&(!row||!differs(baseline,row.original)));
   $('#delete').hidden=active===baseId||!row;
+  updateDelivery(row,dirty);
 }
 function isDomain(host){
   return /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i.test(host);
@@ -221,7 +223,7 @@ function fit(){
       const natural=+sheet.dataset.width;
       sheet.style.width=natural+'px';
       let factor=Math.min(1.28,width/natural);
-      if(sheet.id!=='sig')factor=Math.min(factor,82/Math.max(1,sheet.offsetHeight));
+      if(sheet.closest('.mini'))factor=Math.min(factor,82/Math.max(1,sheet.offsetHeight));
       sheet.style.zoom=String(factor);
     }
   });
@@ -273,6 +275,7 @@ function loadPerson(id,newEntry){
   const row=drafts.get(id);
   profile={...(newEntry||row.profile)};
   baseline={...(row?.profile||profile)};
+  employeeTabs();
   issue=null;kind='new';
   showFields();refresh();
 }
@@ -286,6 +289,7 @@ async function save(){
     const updated=checkDraft(data.draft);
     if(updated.id!==active||updated.version<=payload.version)throw new Error('Unexpected draft version');
     drafts.set(active,updated);
+    employeeTabs();
     profile={...updated.profile};baseline={...profile};issue=null;
     showFields();refresh();
     toast('Draft saved in the dashboard.');
@@ -351,7 +355,9 @@ for(const trigger of ['#employee','#export']){
 }
 function dialog(title,html,actions){
   closeMenus();
-  $('#modalTitle').textContent=title;$('#modalBody').innerHTML=html;
+  $('#modalTitle').textContent=title;
+  if(typeof html==='string')$('#modalBody').innerHTML=html;
+  else $('#modalBody').replaceChildren(html);
   const group=$('#modalActions');group.replaceChildren();
   for(const [text,style,fn] of actions){
     const b=document.createElement('button');b.className='btn '+style;b.textContent=text;
@@ -399,7 +405,7 @@ async function deleteDraft(){
 }
 $('#delete').onclick=()=>{
   if(operation||active===baseId||!drafts.has(active))return;
-  dialog('Delete employee draft?','<p>This permanently deletes the selected draft and any unsaved edits from the dashboard. The employee’s Microsoft account and Outlook signature will stay unchanged.</p>',[
+  dialog('Delete employee draft?','<p>This permanently deletes the selected draft, its saved versions, test previews and any unsaved edits from the dashboard. The employee’s Microsoft account and Outlook signature will stay unchanged.</p>',[
     ['Cancel',''],['Delete draft','danger',deleteDraft]
   ]);
 };
@@ -416,7 +422,7 @@ $('#reset').onclick=()=>{
     }]
   ]);
 };
-$('#help').onclick=()=>dialog('Email signatures','<p>Edit an employee’s contact details and select a template for new messages. Choose <strong>Replies &amp; forwards</strong> to use a condensed signature or the same design.</p><p><strong>Save draft</strong> stores your changes in the MMH dashboard. Saving does not publish a signature to Outlook or change a Microsoft account.</p><p>Use <strong>Export</strong> to copy the current signature, download it as HTML, or check the layout in an Outlook sample email.</p>',[['Got it','primary']]);
+$('#help').onclick=()=>dialog('Email signatures','<p>Edit an employee’s contact details and select a template for new messages. Choose <strong>Replies &amp; forwards</strong> to use a condensed signature or the same design.</p><p><strong>Save draft</strong> keeps a private version in the dashboard. Select <strong>Version history</strong> to restore an earlier version for review.</p><p><strong>Test preview</strong> uses the selected employee’s saved version to compare new mail, replies and forwards. Outlook is disconnected. Nothing will be sent or queued for delivery.</p><p>Use <strong>Export</strong> to copy the current signature, download it as HTML, or check the layout in an Outlook sample email.</p>',[['Got it','primary']]);
 $('#close').onclick=()=>modal.close();
 modal.addEventListener('click',e=>{if(e.target===modal){const r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)modal.close()}});
 function expandPreview(){
@@ -482,6 +488,7 @@ function exportFile(ext){
 }
 $('#copy').onclick=copyCurrent;
 $$('[data-do]').forEach(b=>b.onclick=()=>{closeMenus();if(b.dataset.do==='copy')copyCurrent();else exportFile(b.dataset.do)});
+setupVersions();
 readDrafts();
 const observer=new ResizeObserver(fit);
 observer.observe(stage);observer.observe($('#templates'));

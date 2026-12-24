@@ -7,12 +7,14 @@ import artwork from "./art.json";
 import renderer from "./signature.js?raw";
 import sample from "./sample.js?raw";
 import editor from "./editor.js?raw";
+import outlook from "./outlook.js?raw";
+import versions from "./versions.js?raw";
 
 // Only static assets go into the script. Employee records are fetched after
 // authentication and never interpolated into a script or a static HTML page.
 const script = [
   "(() => { 'use strict';", icons, "const artwork = " + JSON.stringify(artwork),
-  renderer, sample, editor, "})();",
+  renderer, sample, outlook, editor, versions, "})();",
 ].join("\n;\n");
 
 export function signaturePage(email: string, head: boolean, headers: Record<string, string>) {

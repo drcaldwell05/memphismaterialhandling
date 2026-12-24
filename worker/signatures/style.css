@@ -115,3 +115,66 @@ dialog.large .stage{min-height:min(55vh,520px)}dialog.large .paper{width:min(100
 #loading{padding:36px 0}
 #loading .link,#state .link{display:inline-flex;margin-inline-end:12px;text-decoration:underline}
 .private:hover{text-decoration:underline}
+
+/* Employee selection, version review and disconnected Outlook preview */
+#add{font-size:.81rem;padding:6px;margin-right:-6px;gap:5px;color:#26624e;white-space:nowrap}
+#switcher{display:flex;gap:10px;align-items:center;overflow:auto;padding:4px 3px 8px;margin:-5px -3px 13px}
+#switcher>*{flex:none}
+.person-tab{display:flex;text-align:left;align-items:center;gap:10px;border:1px solid var(--line);border-radius:9px;padding:9px 14px;background:white}
+.person-tab .avatar{width:34px;height:34px;font-size:.85rem}
+.tab-person{display:grid;width:max-content;max-width:min(225px,48vw)}
+.tab-person>*{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tab-person b{font-size:.89rem}.tab-person small{font-size:.775rem;color:var(--muted)}
+@media(max-width:580px){.person-tab{padding:7px 9px;gap:8px}.tab-person{max-width:min(117px,30vw)}.tab-person b{font-size:.82rem}.tab-person small{font-size:.72rem}.person-tab .avatar{width:30px;height:30px}}
+.person-tab:hover{border-color:#97b4a5}.person-tab[aria-pressed=true]{background:#eef5ef;border-color:#39745d}
+.person-tab[aria-pressed=true] .avatar{background:#1f5544;color:white}
+.bottom-row{gap:4px;flex-wrap:wrap}.bottom-row .link{font-size:.805rem;gap:5px}
+#history{margin-left:auto;margin-right:-6px;color:#215743}
+#delete{margin-right:-6px}
+.delivery{container-type:inline-size;padding:18px var(--card) 13px}
+.outlook-row,.outlook-actions,.delivery-text>div,.delivery-note,.mail-glyph{display:flex;align-items:center}
+.outlook-row{gap:14px}.mail-glyph{border-radius:10px;background:#e9f2ed;width:43px;height:43px;justify-content:center;color:#285944;flex:none}
+.mail-glyph svg{width:23px;height:23px}
+.delivery-text{flex:1}.delivery-text>div{gap:10px;flex-wrap:wrap}
+.delivery-text h2{font-size:1.09rem;font-weight:720}
+.disconnected{background:#faf0e6;color:#88461f;font-weight:660;letter-spacing:-.005em;font-size:.76rem;padding:3px 9px;border-radius:6px}
+.delivery-text p{font-size:.81rem;color:var(--muted);margin-top:4px}.delivery-text b{margin-left:4px;color:#344f43;font-weight:690}
+.outlook-actions{gap:9px}.outlook-actions .btn{min-height:39px;font-size:.855rem;padding-inline:13px;gap:7px}
+#testOutlook{background:#edf4ee;border-color:#d8e6dc;color:#1e5541}
+#testOutlook:hover{background:#dcece3}#publish{color:#435e53}
+.delivery-note{justify-content:space-between;gap:6px 13px;flex-wrap:wrap;border-top:1px solid #e2e9e4;color:#526b60;margin-top:14px;padding-top:11px;font-size:.81rem}
+#reopenTest{font-size:inherit;padding:3px 4px;margin-right:-4px;color:#215743}
+@container(max-width:635px){
+  .outlook-row{flex-wrap:wrap;gap:12px}
+  .outlook-actions{width:100%}.outlook-actions .btn{flex:1}
+}
+@container(max-width:356px){
+  .outlook-actions{gap:6px}.outlook-actions .btn{font-size:.8rem;padding-inline:8px}
+  .outlook-actions #testOutlook svg{display:none}.delivery-text>div{gap:6px}
+}
+@container(max-width:287px){.outlook-actions{display:grid;grid-template-columns:1fr}.mail-glyph{display:none}}
+@media(max-width:780px){.delivery{order:3}.save-state{order:4}.btn{touch-action:manipulation}}
+@media(max-width:420px){.details .card-title h2{font-size:1rem}#add{font-size:.785rem}.bottom-row .link{font-size:.77rem;padding-inline:4px}.bottom-row #reset{margin-left:-4px}}
+@media(max-width:355px){.details .card-title{flex-wrap:wrap}#add{gap:3px}}
+dialog:has(.version-list),dialog:has(.version-review){width:min(530px,calc(100% - 24px))}
+.version-list,.review-who,.test-person,.version-details{overflow-wrap:anywhere}
+.version-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 0;border-block-start:1px solid var(--line)}
+.version-copy,.review-who,.test-person{display:grid;min-width:0;gap:2px}
+.version-row span,.history-note,.review-who span,.test-person span,.test-caption{font-size:.84rem;color:var(--muted)}
+.version-row .btn{font-size:.85rem;min-height:38px;padding-inline:13px}
+.history-intro{font-size:.9rem;margin:0 0 16px}.history-note{padding-top:13px;border-top:1px solid var(--line)}
+.version-details{display:grid;grid-template-columns:auto minmax(0,1fr);gap:9px 16px;font-size:.86rem;margin:18px 0 0}
+.version-details dt{font-weight:650;color:#284839}.version-details dd{margin:0}.version-details .different{font-weight:740;color:#8f471e}
+.version-review p,.review-delivery p{font-size:.933rem}
+.review-who{background:#eef4ef;border-radius:8px;padding:14px 16px;margin-block:15px}
+dialog:has(.test-panel){width:min(735px,calc(100% - 22px))}
+.test-modes{display:flex;padding:4px;gap:3px;background:#edf2ed;border-radius:9px;margin:16px 0}
+.test-modes button{min-height:36px;font-size:.845rem;flex:1;font-weight:630;border-radius:6px}
+.test-modes [aria-pressed=true]{color:var(--forest);background:white;box-shadow:0 1px 4px #142c2120}
+.review-stage{padding:22px;display:flex;align-items:center;justify-content:center;border-radius:9px;border:1px solid var(--line);min-height:165px}
+.test-caption{margin-top:12px}
+@media(max-width:580px){
+  #modalBody{padding:17px 15px}#modalActions{padding:0 15px 15px}
+  .test-modes{display:grid;grid-template-columns:1fr 1fr}.review-stage{padding:10px;min-height:134px}
+  .version-details{gap:7px 10px}
+}

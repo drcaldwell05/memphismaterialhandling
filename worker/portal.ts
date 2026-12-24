@@ -43,7 +43,12 @@ function deny(status: number) {
 
 export async function handlePortal(request: Request, settings?: string, db?: D1Database): Promise<Response> {
   const url = new URL(request.url);
-  const signaturesApi = url.pathname === "/dashboard/api/signatures";
+  const signaturesApi = [
+    "/dashboard/api/signatures",
+    "/dashboard/api/signatures/history",
+    "/dashboard/api/signatures/prepare",
+    "/dashboard/api/signatures/preview",
+  ].includes(url.pathname);
   if (url.origin !== origin || (!signaturesApi && url.pathname !== "/dashboard" && url.pathname !== "/dashboard/")) return deny(404);
   if (!signaturesApi && request.method !== "GET" && request.method !== "HEAD") return deny(405);
   const token = request.headers.get("Cf-Access-Jwt-Assertion");

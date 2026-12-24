@@ -241,34 +241,57 @@ test('the portal validates app sessions on the server, fails closed and has no s
     await denied(run(null,route,'PUT'));
     const other=await sign({email:'other@example.test'});
     for(const method of ['GET','PUT','DELETE'])await denied(run(other,route,method));
+    for(const [suffix,method] of [['/history?id=primary','GET'],['/prepare','POST'],['/preview?id=primary&version=1','GET']]){
+      await denied(run(null,route+suffix,method));
+      await denied(run(other,route+suffix,method));
+    }
+    for(const method of ['GET','POST'])assert.equal((await run(valid,route+'/publish',method)).status,404);
     assert.equal((await run(valid,route)).status,503);
     const {DatabaseSync}=await import('node:sqlite');
     const db=new DatabaseSync(':memory:');
     t.after(()=>db.close());
     db.exec(await readFile(path.join(root,'migrations/0002_signature_drafts.sql'),'utf8'));
-    const binding={prepare(sql){
-      const statement=db.prepare(sql);
-      return {
-        bind(...values){return {first:async()=>statement.get(...values)??null}},
-        all:async()=>({results:statement.all()}),
-      };
-    }};
-    const api=async(method='GET',data,override={},status=200)=>{
-      const headers={'Cf-Access-Jwt-Assertion':valid,Origin:ORIGIN,'Sec-Fetch-Site':'same-origin',
-        'X-MMH-Action':'signatures','Content-Type':'application/json',...override};
-      const response=await worker.fetch(new Request(ORIGIN+route,{method,headers,body:JSON.stringify(data)}),
-        {MMH_DASHBOARD_ACCESS:settings,PROJECT_REQUESTS_DB:binding,ASSETS:{fetch:assetFetch}},{});
-      assert.match(response.headers.get('cache-control'),/private, no-store/);
-      assert.equal(response.status,status);
-      return response.json();
-    };
     const profile={name:'Editor',title:'Test',company:'Example',email:address,direct:'(901) 555-0100',
       office:'',web:'https://example.test/',design:'river',reply:'short'};
+    // A pre-migration draft only has its current saved snapshot.
+    const existing='p-'+crypto.randomUUID(), stamp=new Date().toISOString();
+    db.prepare('INSERT INTO mmh_signature_drafts (id,email,profile,original,version,updated_at) VALUES (?,?,?,?,?,?)')
+      .run(existing,address,JSON.stringify(profile),JSON.stringify(profile),3,stamp);
+    db.exec(await readFile(path.join(root,'migrations/0003_signature_versions.sql'),'utf8'));
+    const binding={prepare(sql){
+      const statement=db.prepare(sql);
+      const bind=(...values)=>({
+        first:async()=>statement.get(...values)??null,
+        all:async()=>({results:statement.all(...values)}),
+      });
+      return {bind,...bind()};
+    }};
+    const api=async(method='GET',data,override={},status=200,suffix='')=>{
+      const headers={'Cf-Access-Jwt-Assertion':valid,Origin:ORIGIN,'Sec-Fetch-Site':'same-origin',
+        'X-MMH-Action':'signatures','Content-Type':'application/json',...override};
+      const response=await worker.fetch(new Request(ORIGIN+route+suffix,{method,headers,body:JSON.stringify(data)}),
+        {MMH_DASHBOARD_ACCESS:settings,PROJECT_REQUESTS_DB:binding,ASSETS:{fetch:assetFetch}},{});
+      assert.match(response.headers.get('cache-control'),/private, no-store/);
+      assert.equal(response.status,status,method+' '+route+suffix);
+      return response.json();
+    };
+    const query=(suffix,status)=>api('GET',undefined,{},status,suffix);
+    const prepare=(data,status,headers)=>api('POST',data,headers,status,'/prepare');
+    assert.deepEqual(await query('/history?id='+existing),{
+      versions:[{version:3,profile,updatedAt:stamp,preparedAt:null,publishedAt:null}],
+    });
+    await api('DELETE',{id:existing,version:3});
     const entry={id:'p-'+crypto.randomUUID(),version:0,profile};
+    const ref={id:entry.id,version:1};
+    const history='/history?id='+entry.id, preview='/preview?id='+entry.id+'&version=';
     for(const headers of [{Origin:'https://other.example.test'},{'Sec-Fetch-Site':'cross-site'},{'X-MMH-Action':''}]){
       await api('PUT',entry,headers,403);
+      await prepare(ref,403,headers);
     }
     await api('PUT',entry,{'Content-Type':'text/plain'},415);
+    await prepare(ref,415,{'Content-Type':'text/plain'});
+    for(const invalid of ['/history','/history?id=invalid',preview+'0',preview+'1.5'])await query(invalid,400);
+    for(const invalid of [{...ref,version:0},{...ref,version:'1'},{...ref,profile}])await prepare(invalid,400);
     await api('PUT',{...entry,profile:{...profile,name:'<b>Title</b>'}},{},400);
     await api('PUT',{...entry,profile:{...profile,web:'javascript:invalid'}},{},400);
     await api('PUT',{...entry,original:profile},{},400);
@@ -280,6 +303,16 @@ test('the portal validates app sessions on the server, fails closed and has no s
     assert.equal(first.version,1);
     assert.deepEqual(first.original,profile);
     assert.deepEqual((await api()).drafts,[first]);
+    assert.deepEqual([first.preparedVersion,first.preparedAt,first.publishedAt],[null,null,null]);
+    await query(preview+'1',404);
+    const prepared=await prepare(ref);
+    assert.ok(Number.isFinite(Date.parse(prepared.preparedAt)));
+    assert.deepEqual(prepared,{preparedVersion:1,preparedAt:prepared.preparedAt,publishedAt:null});
+    assert.deepEqual(await prepare(ref),prepared);
+    assert.deepEqual((await api()).drafts,[{...first,...prepared}]);
+    const snapshot={...ref,profile,preparedAt:prepared.preparedAt};
+    assert.deepEqual(await query(preview+'1'),snapshot);
+    await query('/preview?id='+existing+'&version=1',404);
     const duplicate={...entry,id:'p-'+crypto.randomUUID(),profile:{...profile,email:address.toUpperCase()}};
     assert.equal((await api('PUT',duplicate,{},409)).code,'duplicate');
     const edit={...entry,version:1,profile:{...profile,title:'Updated',reply:'full',design:'letter'}};
@@ -287,11 +320,29 @@ test('the portal validates app sessions on the server, fails closed and has no s
     assert.equal(latest.version,2);
     assert.deepEqual(latest.profile,edit.profile);
     assert.deepEqual(latest.original,profile);
+    assert.equal(latest.preparedVersion,1);
+    assert.equal(latest.preparedAt,prepared.preparedAt);
+    assert.equal(latest.publishedAt,null);
+    assert.equal((await prepare(ref,409)).code,'conflict');
+    assert.deepEqual(await query(preview+'1'),snapshot);
+    await query(preview+'2',404);
+    assert.deepEqual(await query(history),{versions:[
+      {version:2,profile:edit.profile,updatedAt:latest.updatedAt,preparedAt:null,publishedAt:null},
+      {version:1,profile,updatedAt:first.updatedAt,preparedAt:prepared.preparedAt,publishedAt:null},
+    ]});
     assert.equal((await api('PUT',{...entry,version:1},{},409)).code,'conflict');
     await api('DELETE',{id:entry.id,version:1},{},409);
     assert.deepEqual((await api()).drafts,[latest]);
+    const second=await prepare({id:entry.id,version:2});
+    assert.equal(second.preparedVersion,2);
+    assert.deepEqual((await api()).drafts,[{...latest,...second,publishedAt:null}]);
+    assert.deepEqual(await query(preview+'2'),{id:entry.id,version:2,profile:edit.profile,preparedAt:second.preparedAt});
+    assert.deepEqual(await query(preview+'1'),snapshot);
     assert.equal((await api('DELETE',{id:entry.id,version:2})).deleted,true);
     assert.deepEqual((await api()).drafts,[]);
+    await query(history,404);
+    await query(preview+'1',404);
+    assert.ok(endpoints.every(url=>url===issuer+'/cdn-cgi/access/certs'));
   });
 
   const head=await run(valid,'/dashboard','HEAD');
