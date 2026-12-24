@@ -9,9 +9,9 @@ Object.assign(symbols,{
 const icon = name => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${symbols[name]}</svg>`;
 $$('[data-i]').forEach(el=>el.insertAdjacentHTML('afterbegin',icon(el.dataset.i)));
 const form=$('#fields'), modal=$('#modal'), stage=$('.stage'), preview=$('#preview');
-const inputs=Object.fromEntries([...form.querySelectorAll('input,textarea')].map(input=>[input.name,input]));
+const inputs=Object.fromEntries([...form.querySelectorAll('input')].map(input=>[input.name,input]));
 const templates={river:'Riverfront',classic:'Classic',letter:'Letterhead'};
-const widths={river:550,classic:528,letter:500,short:405};
+const widths=signature.widths;
 const endpoint='/dashboard/api/signatures';
 const ui=$('#editorUI'), loading=$('#loading');
 const fields=[...Object.keys(inputs),'design','reply'];
@@ -95,7 +95,7 @@ function lock(label){
   if(pending)closeMenus();
   $('#help').disabled=pending;
   $('#fields').setAttribute('aria-busy',String(pending));
-  for(const el of ui.querySelectorAll('button,input,textarea'))el.disabled=pending;
+  for(const el of ui.querySelectorAll('button,input'))el.disabled=pending;
   if(profile)status();
 }
 async function readDrafts(){
@@ -275,7 +275,6 @@ function loadPerson(id,newEntry){
   const row=drafts.get(id);
   profile={...(newEntry||row.profile)};
   baseline={...(row?.profile||profile)};
-  employeeTabs();
   issue=null;kind='new';
   showFields();refresh();
 }
@@ -289,7 +288,6 @@ async function save(){
     const updated=checkDraft(data.draft);
     if(updated.id!==active||updated.version<=payload.version)throw new Error('Unexpected draft version');
     drafts.set(active,updated);
-    employeeTabs();
     profile={...updated.profile};baseline={...profile};issue=null;
     showFields();refresh();
     toast('Draft saved in the dashboard.');
@@ -306,7 +304,6 @@ form.onsubmit=e=>{e.preventDefault();save()};
 form.oninput=e=>{
   if(!profile||operation)return;
   const input=e.target;input.setCustomValidity('');
-  if(input.name==='email'&&/[\r\n]/.test(input.value))input.value=input.value.replace(/[\r\n]+/g,'');
   const value=input.value.trim();
   profile[input.name]=input.name==='web'&&value===displayWebsite(baseline.web)?baseline.web:value;
   if(issue&&!['conflict','network','session'].includes(issue.code))issue=null;
@@ -422,7 +419,7 @@ $('#reset').onclick=()=>{
     }]
   ]);
 };
-$('#help').onclick=()=>dialog('Email signatures','<p>Edit an employee’s contact details and select a template for new messages. Choose <strong>Replies &amp; forwards</strong> to use a condensed signature or the same design.</p><p><strong>Save draft</strong> keeps a private version in the dashboard. Select <strong>Version history</strong> to restore an earlier version for review.</p><p><strong>Test preview</strong> uses the selected employee’s saved version to compare new mail, replies and forwards. Outlook is disconnected. Nothing will be sent or queued for delivery.</p><p>Use <strong>Export</strong> to copy the current signature, download it as HTML, or check the layout in an Outlook sample email.</p>',[['Got it','primary']]);
+$('#help').onclick=()=>dialog('Email signatures','<p>Edit an employee’s contact details and select a template for new messages. Choose <strong>Replies &amp; forwards</strong> to use a condensed signature or the same design.</p><p><strong>Save draft</strong> keeps a private version in the dashboard. Select <strong>Version history</strong> to restore an earlier version for review.</p><p><strong>Test preview</strong> uses the selected employee’s saved version to compare new mail, replies and forwards. Outlook is disconnected. Nothing will be sent or queued for delivery.</p><p>Select <strong>Copy</strong> for a formatted signature or <strong>Export</strong> to download HTML or an Outlook sample email.</p>',[['Got it','primary']]);
 $('#close').onclick=()=>modal.close();
 modal.addEventListener('click',e=>{if(e.target===modal){const r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)modal.close()}});
 function expandPreview(){
@@ -487,6 +484,7 @@ function exportFile(ext){
   toast(eml?'Open the sample email in Outlook to check the layout.':'Signature exported as HTML.');
 }
 $('#copy').onclick=copyCurrent;
+$('#copyPreview').onclick=copyCurrent;
 $$('[data-do]').forEach(b=>b.onclick=()=>{closeMenus();if(b.dataset.do==='copy')copyCurrent();else exportFile(b.dataset.do)});
 setupVersions();
 readDrafts();

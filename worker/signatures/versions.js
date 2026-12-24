@@ -10,28 +10,6 @@ function whenSaved(date) {
     {year:'numeric',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
 }
 
-function employeeTabs() {
-  const list=$('#switcher');
-  list.hidden=drafts.size<2 && drafts.has(active);
-  list.replaceChildren();
-  if(list.hidden)return;
-  for(const [id,record] of drafts) {
-    const button=part('button','person-tab');
-    button.type='button';
-    const person=record.profile;
-    button.title=person.email;
-    button.setAttribute('aria-pressed',String(active===id));
-    const label=part('span','tab-person');
-    label.append(part('b','',person.name),part('small','',person.email));
-    button.append(part('span','avatar',initials(person.name)),label);
-    button.onclick=()=>{
-      if(active!==id)beforeSwitch(()=>loadPerson(id));
-    };
-    list.append(button);
-  }
-  const selected=list.querySelector('[aria-pressed="true"]');
-  if(selected)list.scrollLeft=Math.max(0,selected.offsetLeft-list.offsetLeft-(list.clientWidth-selected.offsetWidth)/2);
-}
 function updateDelivery(row,dirty) {
   $('#history').disabled=!!operation||!row;
   $('#history').title=row?'Review and restore saved versions':'Save this employee to start a version history';

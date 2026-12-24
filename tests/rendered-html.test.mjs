@@ -225,7 +225,21 @@ test('the portal validates app sessions on the server, fails closed and has no s
     assert.ok(nonce && csp.includes("script-src 'nonce-"+nonce+"'") && csp.includes("connect-src 'self'"));
     assert.ok(html.includes('<style nonce="'+nonce+'">') && html.includes(address));
     assert.ok(!((await run(valid,route)).headers.get('content-security-policy').includes(nonce)));
-    assert.ok(html.includes('id="save"') && html.includes('href="/cdn-cgi/access/logout"'));
+    assert.ok(html.includes('href="/cdn-cgi/access/logout"'));
+    const markup=html.split('<script nonce=')[0];
+    const mast=markup.match(/<div class="mast">([\s\S]*?)<div class="workspace"/)?.[1];
+    assert.ok(!html.includes('id="switcher"') && !html.includes('employeeTabs('));
+    assert.ok(markup.includes('id="employee" aria-controls="people"') && markup.includes('id="people"'));
+    const actions=mast?.match(/<div class="actions">([\s\S]*)<\/div>\s*<\/div>\s*$/)?.[1];
+    assert.ok(actions,'Editor actions must be grouped at the top of the workspace');
+    for(const id of ['copy','export','save','testOutlook','publish']){
+      assert.equal(markup.split(' id="'+id+'"').length-1,1,'One #'+id+' action');
+      assert.match(actions,new RegExp('<button\\b[^>]*\\sid="'+id+'"'));
+    }
+    assert.match(actions,/<button\b(?=[^>]*\sid="publish")[^>]*\sdata-i="Lock"/);
+    assert.match(markup,/<input\b[^>]*\sname="email"/);
+    assert.match(markup,/<input\b[^>]*\sname="title"/);
+    assert.doesNotMatch(markup,/<textarea\b[^>]*\sname="email"/);
     assert.ok(html.includes('section=signatures" aria-current="page"') && html.includes('/dashboard/api/signatures'));
     assert.ok(!/localStorage|sessionStorage|initialProfile|<script[^>]+src=|analytics\.js/i.test(html));
     const {Script}=await import('node:vm');
