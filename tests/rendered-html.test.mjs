@@ -146,6 +146,26 @@ test('Dashboard follows Company and leads to Microsoft sign-in through Access',a
   }
 });
 
+test('full signatures show the two-line office address once below the company and condensed replies omit it',async()=>{
+  const {runInNewContext}=await import('node:vm');
+  const source=await readFile(path.join(root,'worker/signatures/signature.js'),'utf8');
+  const artwork={'assets/mark.png':'data:image/png;base64,AA==','assets/riverfront.png':'data:image/png;base64,AQ=='};
+  const signature=runInNewContext(source+'\nsignature',{artwork});
+  const profile={name:'Editor',title:'Test',company:'Memphis Material Handling',direct:'(901) 555-0100',
+    office:'',email:'editor@example.test',web:'https://example.test/'};
+  for(const design of ['river','classic','letter','short']){
+    const reply=design==='short';
+    const {html,plain}=signature(profile,design,reply);
+    const visible=html.replace(/<!--[\s\S]*?-->/g,'').replace(/\s+/g,' ').replace(/<br\b[^>]*>|<\/tr>/gi,'\n')
+      .replace(/<[^>]+>/g,'').replace(/&nbsp;|&#160;/gi,' ');
+    for(const output of [visible,plain]){
+      const text=output.split('\n').map(line=>line.trim()).filter(Boolean).join('\n');
+      for(const line of ['3832 Watman Ave.','Memphis, TN 38118'])assert.equal(text.split(line).length-1,reply?0:1,design+' '+line);
+      if(!reply)assert.match(text,/Memphis\s+Material Handling\n3832 Watman Ave\.\nMemphis, TN 38118/i,design);
+    }
+  }
+});
+
 test('the portal validates app sessions on the server, fails closed and has no static copy',async t=>{
   const {generateKeyPair,exportJWK,SignJWT}=await import('jose');
   const {createHash}=await import('node:crypto');

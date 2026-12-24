@@ -1,6 +1,9 @@
 const signature = (()=>{
 // Keep preview scaling, Outlook table widths and the downloaded layout in sync.
 const widths=Object.freeze({river:610,classic:574,letter:550,short:405});
+// MMH's office is a shared part of the full signature, like the logo and skyline.
+const street='3832 Watman Ave.', locality='Memphis, TN 38118';
+const directions='https://www.google.com/maps/search/?api=1&query=3832+Watman+Ave+Memphis+TN+38118';
 const logo=artwork['assets/mark.png'],river=artwork['assets/riverfront.png'];
 const green = '#173f35', copper = '#99512d', accent='#b86840', text = '#334e46', muted = '#4a625a';
 const sans = 'Arial,Helvetica,sans-serif', serif = "Georgia,'Times New Roman',serif";
@@ -31,7 +34,7 @@ function render(person,design,reply=false) {
  const p = person;
  const name=escape(p.name), title=escape(p.title), company=escape(p.company);
  const website = escape(p.web.replace(/^https:\/\/(?:www\.)?/i,'').replace(/\/$/,''));
- const plain = [p.name,p.title,p.company,'Direct '+p.direct,...(reply?[]:[p.office?'Office '+p.office:'',p.email,p.web].filter(Boolean))].join('\r\n');
+ const plain = [p.name,p.title,p.company,...(reply?[]:[street,locality]),'Direct '+p.direct,...(reply?[]:[p.office?'Office '+p.office:'',p.email,p.web].filter(Boolean))].join('\r\n');
 
  const direct = (size=18,lh=24)=>link(phone(p.direct),escape(p.direct).replaceAll(' ','&nbsp;'),font(size,lh,green,700,-.25));
  const office = (size=14,lh=22)=>link(phone(p.office),escape(p.office).replaceAll(' ','&nbsp;'),font(size,lh,muted,400));
@@ -39,16 +42,25 @@ function render(person,design,reply=false) {
  const site = (size=13,lh=20)=>link(p.web,website,font(size,lh,'#21614f',400)+'overflow-wrap:anywhere;word-break:break-word;');
  const mark = w=>link(p.web,img(logo,w,Math.round(w*180/172),'MMH'));
  const nameStyle = size=>{const n=p.name.length>19?Math.min(23,size):size;return font(n,n+6,green,400,-.75,serif)+'overflow-wrap:anywhere;'};
- const role = (ls=1.65) => titleLine(escape(p.title.toUpperCase()),font(10.5,16,copper,700,p.title.length > 25 ? .7 : ls)+'overflow-wrap:anywhere;','padding-top:3px;');
+ const address = (size,leading,gap) => {
+   const style=font(size,leading,muted);
+   return line(link(directions,escape(street)+'<br>'+escape(locality),style),style+'padding-top:'+gap+'px;');
+ };
+ const role = (ls=1.65,before=3) => titleLine(escape(p.title.toUpperCase()),font(10.5,16,copper,700,p.title.length > 25 ? .7 : ls)+'overflow-wrap:anywhere;','padding-top:'+before+'px;');
  const identity = (size=30) => table(titleLine(name,nameStyle(size))+role());
  const companyParts=escape(p.company.toUpperCase()).split(' ');
- const brand = (size=19) => table(titleLine(companyParts[0],font(size,size+4,green,700,size*.258)+'overflow-wrap:anywhere;')+titleLine(companyParts.slice(1).join(' '),font(size*.51,15,green,700,size*.052),'padding-top:1px;'));
+ const brand = (size=19) => table(titleLine(companyParts[0],font(size,size+4,green,700,size*.258)+'overflow-wrap:anywhere;')+titleLine(companyParts.slice(1).join(' '),font(size*.51,15,green,700,size*.052),'padding-top:1px;')+address(12,15,4));
  const inlineBrand = () => table(row(cell(mark(43),'padding-right:13px;'),cell(brand())));
- const numbers = () => table(
-   row(cell(caps('Direct',1.2),'padding-right:13px;'+font(10,24,copper,700)),cell(direct(),font(18,24,green,700)))+
-   (p.office?row(cell(caps('Office',1.2,muted),'padding-right:13px;'+font(10,21,muted,700)),cell(office(),font(14,21,muted))):'')
+ const numbers = (roomy=false) => table(
+   row(cell(caps('Direct',1.2),'padding-right:13px;'+font(10,24,copper,700)),cell(direct(18,roomy?26:24),font(18,roomy?26:24,green,700)))+
+   (p.office?row(cell(caps('Office',1.2,muted),'padding-right:13px;'+font(10,21,muted,700)),cell(office(14,roomy?23:22),font(14,roomy?23:22,muted))):'')
  );
- const contacts = () => table(line(numbers())+line(email(),font(13,20,text)+'padding-top:5px;')+line(site(),font(13,20,green)));
+ const contacts = () => {
+   const roomy=design==='river', leading=roomy?22:20;
+   return table(line(numbers(roomy))+
+     line(email(13,leading),font(13,leading,text)+(roomy?'padding-top:9px;':'padding-top:5px;'))+
+     line(site(13,leading),font(13,leading,green)));
+ };
  const profile = (html,after=10) => table(line(html,`padding-bottom:${after}px;`));
  const contactCol = () => table(line(contacts(),'border-left:1px solid #b96c44;padding-left:19px;'));
  let html;
@@ -62,12 +74,21 @@ function render(person,design,reply=false) {
       line(hairline(44))+
       line(pair(244,widths.classic-244,inlineBrand(),skyline(widths.classic-244)),'padding-top:10px;'));
  }else if(design==='letter'){
-   const top=pair(widths.letter-210,210,profile(identity(31),9),profile(inlineBrand(),6));
+   const top=pair(widths.letter-210,210,identity(31),inlineBrand());
    const bottom=pair(234,widths.letter-234,profile(numbers(),3),table(line(email(13.5,22),font(13.5,22,text)+'padding-left:20px;border-left:1px solid #d1ded7;')+line(site(13.5,22),font(13.5,22,green)+'padding-left:20px;border-left:1px solid #d1ded7;')));
-   html=wide(widths.letter,line(top,'padding-bottom:5px;')+line(hairline(44))+line(bottom,'padding-top:10px;')+line(skyline(widths.letter),'padding-top:7px;'));
+   html=wide(widths.letter,line(top,'padding-bottom:9px;')+line(hairline(44))+line(bottom,'padding-top:10px;')+line(skyline(widths.letter),'padding-top:7px;'));
  }else if(design==='river'){
-   const header = table(row(cell(mark(52),'padding-right:16px;'),cell(table(titleLine(name,nameStyle(28))+role(1.45)+titleLine(company,font(13,19,green,400)+'overflow-wrap:anywhere;','padding-top:2px;')))));
-   html=wide(widths.river,line(pair(306,widths.river-306,profile(header,9),contactCol()))+line(skyline(widths.river),'padding-top:9px;'));
+   // The name and direct number start on the same row. The city and website
+   // finish together, with the logo centered against the full identity block.
+   const details=table(
+     titleLine(name,nameStyle(28))+
+     role(1.45,1)+
+     titleLine(company,font(13,17,green,700)+'overflow-wrap:anywhere;','padding-top:3px;')+
+     address(12.5,16,0)
+   );
+   const header=table(row(cell(mark(56),'padding-right:14px;'),cell(details)));
+   html=wide(widths.river,line(pair(306,widths.river-306,header,contactCol()))+
+     line(skyline(widths.river),'padding-top:6px;'));
  }else throw Error('Unknown design');
  return {html,plain};
 }
